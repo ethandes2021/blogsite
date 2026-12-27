@@ -1,0 +1,11 @@
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+
+# Office lock files
+~$*
+
+# Local browser session store (contains login cookies — never commit)
+.portal-profile/
