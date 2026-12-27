@@ -9,3 +9,6 @@
 
 # Local browser session store (contains login cookies — never commit)
 .portal-profile/
+
+# Superseded resume drafts, kept locally only
+resume/previous/
