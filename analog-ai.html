@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Renaissance of Analog AI Chips</title>
+    <title>Analog AI Chips: Checking the 100x Claim</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js"></script>
 </head>
@@ -14,20 +14,20 @@
         <a href="index.html" class="back-button">← Back to Blog</a>
         <div class="article-header-row">
             <div class="article-header-text">
-                <h1>The Renaissance of Analog AI Chips</h1>
+                <h1>Analog AI Chips: Checking the 100x Claim</h1>
             </div>
             <img src="assets/images/analog-banner.png" alt="Analog AI Chip Banner" class="article-banner-side">
         </div>
 
         <p class="intro">
-            As artificial intelligence models grow exponentially in size, the energy demands of digital computing are
-            becoming unsustainable. Analog AI chips take a "back to the future" approach that uses the physics of
-            continuous signals to perform massive computations with a fraction of the power.
+            Analog AI chips get written up with a number attached: 100x more efficient than a GPU, sometimes 1000x.
+            I wanted to know where that number comes from. It turns out the headline figures and the measured
+            figures are not the same thing, and the gap between them is the most interesting part of the subject.
         </p>
 
         <p>
-            While the digital revolution has been driven by the precision of 0s and 1s, the human brain, the most capable thinking machine we know of, operates on continuous, analog principles. Analog AI aims to bridge this gap, offering a
-            pathway to sustainable, high-performance AI.
+            The idea itself is old and very simple: you get the arithmetic for free from the circuit. A digital multiplier is thousands of transistors switching. An analog one is Ohm's law. The
+            question is never whether the physics works. It is what you have to pay around the edges to use it.
         </p>
 
         <h2>Digital vs. Analog: A Fundamental Shift</h2>
@@ -52,7 +52,7 @@
         <h2>In-Memory Computing</h2>
 
         <p>
-            The killer feature of analog AI is <strong>In-Memory Computing</strong>. Instead of separating memory and
+            The central idea of analog AI is <strong>in-memory computing</strong>. Instead of separating memory and
             processing, analog chips perform computations <em>inside</em> the memory array.
         </p>
 
@@ -64,12 +64,12 @@
 
         <p>
             The currents from all resistors in a column naturally sum up (\(I_{total} = \sum I\)) according to
-            Kirchhoff's Current Law. This allows an entire matrix multiplication, which is most of the work in deep learning, to be performed in a single step, at the speed of light, without moving data.
+            Kirchhoff's Current Law. This allows an entire matrix multiplication, which is most of the work in deep learning, to be performed in a single step, without moving the weights anywhere.
         </p>
 
         <div class="math-block">
             <p>\[ I_{out} = \sum_{i} V_{in, i} \cdot G_{i} \]</p>
-            <p>This single physical step replaces thousands of digital clock cycles.</p>
+            <p>One physical step, no clock cycles, no weight fetch.</p>
         </div>
 
         <div class="animation-container">
@@ -187,145 +187,144 @@
             setTimeout(animateCrossbar, 1000);
         </script>
 
-        <h2>Analog Logic: The OR Gate</h2>
+        <h2>What the Measured Silicon Actually Does</h2>
 
         <p>
-            Analog circuits aren't just for matrix multiplication; they can also implement fundamental logic gates.
-            Consider the <strong>OR gate</strong>, a building block of digital logic.
+            The most credible public datapoint is IBM's HERMES chip, described by Le Gallo and colleagues in
+            <em>Nature Electronics</em> in 2023. It is 64 cores of phase-change memory integrated onto 14nm CMOS,
+            each core a 256&times;256 crossbar, and it is the kind of result that gets peer reviewed rather than
+            press released.
         </p>
 
         <p>
-            In the analog world, a simple OR gate can be built using <strong>diodes</strong>. A diode is like a one-way
-            valve for electricity.
+            The paper's own headline figure: <strong>63.1 TOPS at 9.76 TOPS/W</strong> for 8-bit input/output
+            matrix-vector multiplications. That is the peak, in the single-phase read mode, with all 64 cores
+            running in parallel. In the higher-precision four-phase mode the same chip reports roughly a quarter
+            of that, about 16.1 TOPS at 2.48 TOPS/W.
         </p>
 
         <div class="highlight-box">
-            <strong>How it works:</strong> Connect two inputs (A and B) to the anode (positive side) of two separate
-            diodes. Connect their cathodes (negative side) together to a resistor and then to ground. The voltage at the
-            junction is the output.
+            <p>
+                For comparison, an NVIDIA H100 SXM is specified at 1,979 TFLOPS of dense FP8 within a 700&nbsp;W
+                board power budget. That is about 2.8 TOPS/W. So HERMES is somewhere between roughly par and
+                roughly 3.5x better, depending on which mode you pick.
+            </p>
+            <p style="margin-bottom:0;">
+                Three and a half times is a real result. It is not a hundred times, and it is not a thousand.
+            </p>
         </div>
-
-        <ul>
-            <li>If <strong>Input A</strong> is high (e.g., 5V), current flows through diode A to the output. Output is
-                High (~4.3V due to diode drop).</li>
-            <li>If <strong>Input B</strong> is high, current flows through diode B. Output is High.</li>
-            <li>If <strong>Both</strong> are high, current flows through both. Output is High.</li>
-            <li>Only if <strong>Both</strong> are low (0V) is the output Low (0V).</li>
-        </ul>
-
-        <div class="animation-container">
-            <svg width="400" height="200" viewBox="0 0 400 200"
-                style="margin: 0 auto; display: block; background: white; border: 1px solid #e2e8f0; border-radius: 8px;">
-                <!-- Input A -->
-                <text x="50" y="60" font-family="sans-serif" font-size="14">A</text>
-                <line x1="70" y1="55" x2="120" y2="55" stroke="black" stroke-width="2" />
-                <!-- Diode A -->
-                <polygon points="120,45 120,65 140,55" fill="#4299e1" stroke="black" />
-                <line x1="140" y1="45" x2="140" y2="65" stroke="black" stroke-width="2" />
-                <line x1="140" y1="55" x2="180" y2="55" stroke="black" stroke-width="2" />
-
-                <!-- Input B -->
-                <text x="50" y="140" font-family="sans-serif" font-size="14">B</text>
-                <line x1="70" y1="135" x2="120" y2="135" stroke="black" stroke-width="2" />
-                <!-- Diode B -->
-                <polygon points="120,125 120,145 140,135" fill="#4299e1" stroke="black" />
-                <line x1="140" y1="125" x2="140" y2="145" stroke="black" stroke-width="2" />
-                <line x1="140" y1="135" x2="180" y2="135" stroke="black" stroke-width="2" />
-
-                <!-- Junction -->
-                <line x1="180" y1="55" x2="180" y2="135" stroke="black" stroke-width="2" />
-                <line x1="180" y1="95" x2="250" y2="95" stroke="black" stroke-width="2" />
-
-                <!-- Resistor -->
-                <polyline points="250,95 255,85 265,105 275,85 285,105 290,95" fill="none" stroke="black"
-                    stroke-width="2" />
-                <line x1="290" y1="95" x2="320" y2="95" stroke="black" stroke-width="2" />
-
-                <!-- Ground -->
-                <line x1="270" y1="105" x2="270" y2="140" stroke="black" stroke-width="2" />
-                <line x1="260" y1="140" x2="280" y2="140" stroke="black" stroke-width="2" />
-                <line x1="265" y1="145" x2="275" y2="145" stroke="black" stroke-width="2" />
-
-                <!-- Output -->
-                <text x="330" y="100" font-family="sans-serif" font-size="14">Output (Y)</text>
-            </svg>
-            <p class="caption">A simple Diode OR Gate circuit diagram.</p>
-        </div>
-
-        <h2>Analog Linear Regression</h2>
 
         <p>
-            Linear regression fits a line \(y = mx + c\) to data. In neural networks, this generalizes to \(y = \sum w_i
-            x_i + b\).
+            I should be careful about that comparison, because it is not apples to apples in either direction.
+            The HERMES figure counts only the matrix-vector multiplications performed in the cores, and excludes
+            the digital work around them. The H100 figure is a vendor peak that no real workload sustains. And
+            the two are not doing arithmetic of the same quality, which turns out to be the crux.
+        </p>
+
+        <h2>The Precision You Actually Get</h2>
+
+        <p>
+            A crossbar does not give you 8-bit weights just because you asked for them. The paper measures what
+            it calls effective precision by comparing against an equivalent digital engine, and reports that the
+            weights behave like roughly <strong>3-bit</strong> weights under one differential scheme, and between
+            3-bit and 4-bit under the better one.
         </p>
 
         <p>
-            We can implement this equation directly using an <strong>Operational Amplifier (Op-Amp) Summing
-                Amplifier</strong>.
+            That is the honest unit of account. The chip is not a low-power INT8 engine. It is a 3-to-4-bit engine
+            that accepts 8-bit inputs and returns 8-bit outputs, and the efficiency numbers should be read with
+            that attached. A digital accelerator quantised to 4 bits would also get a large efficiency win.
+        </p>
+
+        <p>
+            The accuracy cost is smaller than you might expect, which is the encouraging part. ResNet-9 on
+            CIFAR-10 runs at 92.81% on the hardware against a 93.67% software baseline, so under a point. But
+            that is a small convolutional network on a small dataset, trained with hardware-aware methods that
+            inject the expected noise during training. It is not a transformer, and the training was done
+            entirely off-chip in software.
+        </p>
+
+        <h2>Drift, and Why It Is the Hard Problem</h2>
+
+        <p>
+            Phase-change cells do not hold their conductance. They relax, and the paper models it as a power law:
         </p>
 
         <div class="math-block">
-            <p>\[ V_{out} = -R_f \left( \frac{V_1}{R_1} + \frac{V_2}{R_2} + \dots \right) \]</p>
+            <p>\[ G(t) = G(t_0) \left( \frac{t}{t_0} \right)^{-\nu} \]</p>
+            <p>The weights you programmed are not the weights you will have next week.</p>
         </div>
 
         <p>
-            Here:
-        </p>
-        <ul>
-            <li>\(V_1, V_2, \dots\) are the input features (\(x_i\)).</li>
-            <li>The ratios \(R_f/R_i\) determine the weights (\(w_i\)).</li>
-            <li>By adjusting the resistor values, we "train" the model.</li>
-        </ul>
-
-        <p>
-            This circuit performs the weighted sum instantaneously. To get the exact linear regression form, we might
-            add an inverting stage (to cancel the negative sign) and a bias voltage. This is the fundamental hardware
-            unit of an analog neural network!
+            There is a global drift compensation procedure, but the drift exponent differs from cell to cell, so
+            a single global correction cannot cancel all of it. The error grows with time. This is the structural
+            difference between analog and digital memory, and no amount of process improvement removes it
+            entirely: you are storing a number as a physical state that wants to be a different physical state.
         </p>
 
-        <h2>Why It Matters: Efficiency and Speed</h2>
-
         <p>
-            The benefits are large:
+            The other costs are less fundamental but just as real. Converting between the analog array and the
+            digital world needs ADCs, one per row, 256 of them on this chip. The paper does not break out what
+            fraction of the energy budget they consume, which is itself telling, because in most published
+            analog accelerator analyses the data converters dominate. Shrink the crossbar and the ADC cost per
+            operation goes up; grow it and the noise does.
         </p>
 
-        <ul>
-            <li><strong>Energy Efficiency:</strong> Analog chips can be 100x to 1000x more energy-efficient than digital
-                GPUs for specific inference tasks. This matters for running AI on battery-powered edge devices.</li>
-            <li><strong>Speed:</strong> By performing massive parallel operations in the analog domain, these chips can
-                achieve incredibly low latency.</li>
-            <li><strong>Density:</strong> Analog memory cells can be much smaller than digital logic circuits, allowing
-                for higher density of compute per square millimeter.</li>
-        </ul>
-
-        <h2>Challenges and the Future</h2>
+        <h2>What Did Not Fit on the Chip</h2>
 
         <p>
-            If analog is so good, why aren't we using it everywhere? Analog computing comes with its own set of
-            challenges:
+            The limitations section is worth reading closely, because it describes the gap between a working
+            research chip and a product. On HERMES, max-pooling and the embedding layers are not supported in
+            hardware. Activations between layers are passed through an FPGA on the test board, because the
+            on-chip communication fabric could not do it. Both training phases ran off-chip in software.
+            Fully pipelined end-to-end inference is listed as future work.
         </p>
 
-        <ul>
-            <li><strong>Noise and Precision:</strong> Analog signals are susceptible to noise, temperature changes, and
-                manufacturing variations. Achieving the high precision required for training deep networks is difficult
-                (though inference is more forgiving).</li>
-            <li><strong>The Analog-Digital Interface:</strong> Converting data between the digital world (our cameras,
-                computers) and the analog chip (ADCs and DACs) consumes power and area.</li>
-        </ul>
+        <p>
+            None of that makes the result less impressive as silicon. It does mean that "an analog chip ran a
+            neural network" is doing a lot of work in most summaries.
+        </p>
+
+        <h2>Where the 100x Comes From</h2>
 
         <p>
-            Despite these hurdles, the potential is undeniable. Companies like IBM, Mythic, and various startups are
-            racing to commercialize analog AI accelerators. As we push the boundaries of what AI can do, analog hardware
-            might just be the key to making it sustainable.
+            Mythic, the best-known analog AI startup, raised $125M in December 2025 on the claim of 100x the
+            performance per watt of a GPU. That is the company's own figure, for its own architecture, and it is
+            the number that propagates into most articles on the subject, including, until I went and checked,
+            an earlier version of this one.
+        </p>
+
+        <p>
+            It is worth noting that Mythic nearly did not survive: the company was rebuilt after a 2023 funding
+            crunch under a new chief executive, and has raised around $300M in total across nine rounds. That
+            history is not a criticism of the technology. It is a reasonable proxy for how hard the productisation
+            has been, and a caution against reading a vendor efficiency claim as a measured one.
+        </p>
+
+        <h2>Where This Leaves Things</h2>
+
+        <p>
+            Analog in-memory computing is not a scam and it is not a revolution. It is a roughly 3x efficiency
+            win on matrix multiplication, purchased with 3-to-4-bit weights that drift, on workloads that
+            currently have to be trained elsewhere and stitched together off-chip.
+        </p>
+
+        <p>
+            That profile is a bad fit for a datacentre running a frontier model, where precision and
+            reprogrammability matter more than picojoules. It is a much better fit for a fixed model at the
+            edge: a keyword spotter, a sensor classifier, something that runs one network for years on a
+            battery and tolerates a point of accuracy. That is a real and useful market. It is just a smaller
+            claim than the one the field usually makes for itself.
         </p>
 
         <h2>References</h2>
         <ul style="font-size: 0.9em; color: #4a5568;">
-            <li>[1] Sebastian, A., et al. (2020). <a href="https://www.nature.com/articles/s41565-020-0655-z" target="_blank" rel="noopener">Memory devices and applications for in-memory
-                    computing</a>. Nature Nanotechnology.</li>
-            <li>[2] IBM Research. <a href="https://research.ibm.com/projects/analog-ai" target="_blank" rel="noopener">Analog AI</a>.</li>
-            <li>[3] Mythic. <a href="https://mythic.ai/" target="_blank" rel="noopener">Analog Matrix Processors</a>.</li>
-            <li>[4] Strukov, D. B., et al. (2008). <a href="https://www.nature.com/articles/nature06932" target="_blank" rel="noopener">The missing memristor found</a>. Nature.</li>
+            <li>[1] Le Gallo, M., et al. (2023). <a href="https://www.nature.com/articles/s41928-023-01010-1" target="_blank" rel="noopener">A 64-core mixed-signal in-memory compute chip based on phase-change memory for deep neural network inference</a>. Nature Electronics 6, 680-693. Preprint: <a href="https://arxiv.org/abs/2212.02872" target="_blank" rel="noopener">arXiv:2212.02872</a>.</li>
+            <li>[2] Sebastian, A., et al. (2020). <a href="https://www.nature.com/articles/s41565-020-0655-z" target="_blank" rel="noopener">Memory devices and applications for in-memory computing</a>. Nature Nanotechnology 15, 529-544.</li>
+            <li>[3] NVIDIA. <a href="https://resources.nvidia.com/en-us-hopper-architecture/nvidia-h100-datasheet" target="_blank" rel="noopener">NVIDIA H100 Tensor Core GPU datasheet</a>.</li>
+            <li>[4] SiliconANGLE (17 December 2025). <a href="https://siliconangle.com/2025/12/17/compute-memory-chip-startup-mythic-raises-125m-round/" target="_blank" rel="noopener">Compute-in-memory chip startup Mythic raises $125M round</a>. See also <a href="https://www.dcvc.com/news-insights/mythic-raises-125m-to-break-through-ais-power-wall/" target="_blank" rel="noopener">DCVC's announcement</a>.</li>
+            <li>[5] Strukov, D. B., et al. (2008). <a href="https://www.nature.com/articles/nature06932" target="_blank" rel="noopener">The missing memristor found</a>. Nature 453, 80-83.</li>
+            <li>[6] IBM Research. <a href="https://research.ibm.com/projects/analog-ai" target="_blank" rel="noopener">Analog AI</a>.</li>
         </ul>
 
         <div class="footer">
