@@ -45,9 +45,9 @@
         </p>
 
         <p>
-            The same problem, with higher stakes and no consumer tolerance for it at all, shows up in
-            anything safety-critical. An aircraft sensor interface has to hold its calibration for decades
-            across temperature, and the certification authority wants evidence, not confidence.
+            The other driver is automotive, where a supplier ships tens of millions of parts against a
+            zero-defect target and the unit of account is escapes per million. There the worry is the
+            marginal part that passes production test and fails in the field.
         </p>
 
         <h2>Simulate, Do Not Test</h2>
@@ -93,7 +93,7 @@
         </div>
 
         <p>
-            It is worth being careful with the word "sigma" here, because two conventions collide. The
+            A word of care about "sigma" here, because two conventions collide. The
             manufacturing-quality usage of "six sigma" includes a 1.5 sigma shift and works out at 3.4 defects
             per million. The circuit-design usage means what it says: the spec limit sits six standard
             deviations from the nominal, and the one-sided normal tail beyond it is about \(10^{-9}\). This
@@ -108,8 +108,7 @@
         </p>
 
         <p>
-            It is worth being precise about which circuits actually live here, because the answer is
-            narrower than most write-ups imply. High sigma is driven by <strong>replication</strong>: SRAM
+            Which circuits actually live here is narrower than most write-ups imply. High sigma is driven by <strong>replication</strong>: SRAM
             bitcells, sense amplifiers, the comparator bank in a flash ADC, standard cells characterised at
             low voltage. Something instantiated a million times needs a per-instance failure rate a million
             times lower than the chip-level target. The other driver is automotive zero-defect targets,
@@ -148,10 +147,11 @@
         </p>
 
         <p>
-            <strong>Scaled-sigma sampling</strong>, available in Cadence Virtuoso among others, takes a
-            different route: inflate the variance of every process variable by a factor, measure the failure
-            rate at several inflated settings where failures are common, then extrapolate analytically back to
-            the real variance. Cadence describes it as reaching 4 to 6 sigma without billions of simulations.
+            <strong>Scaled-sigma sampling</strong>, due to Sun and Li at ICCAD 2013 and available in
+            Cadence Virtuoso among others, takes a different route: inflate the variance of every process
+            variable by a factor, measure the failure rate at several inflated settings where failures are
+            common, then extrapolate analytically back to the real variance. It buys tractability at the
+            cost of leaning on that extrapolation.
         </p>
 
         <p>
@@ -285,7 +285,7 @@
         </p>
 
         <p>
-            So the model hands you a sample and, in the same breath, the exact normalised probability that it
+            So the model hands you a sample and, at the same time, the exact normalised probability that it
             would have produced that sample. For image generation that second number is a curiosity. Here it
             is the whole point: it is the denominator of the importance weight.
         </p>
@@ -293,7 +293,7 @@
         <p>
             It is an unusual situation. Flows have lost ground to diffusion models on image generation, where
             sample quality is what is being judged and nobody needs a normalised density. For this problem the
-            ranking inverts, because the density is not a diagnostic, it is load-bearing. The estimator does
+            ranking inverts, because the density is doing arithmetic work here. The estimator does
             not work without it.
         </p>
 
@@ -337,12 +337,18 @@
 
         <p>
             <strong>Dimensionality is the acknowledged weak point.</strong> Importance sampling degrades as
-            the number of variables grows, and a learned proposal does not repeal that. A real mixed-signal
-            block has several mismatch parameters per transistor, so a few hundred devices means a parameter
-            space in the thousands. The public NOFIS repository contains only synthetic test cases, with the
-            circuit examples withheld as proprietary, so an outside reader cannot tell what dimensionality it
-            was actually validated at. The fact that scaled-sigma sampling remains commercially popular
-            despite being the cruder method is evidence that nobody has fully solved this.
+            the number of variables grows, and a learned proposal does not change that. A real mixed-signal
+            block has several mismatch parameters per transistor, so a few hundred devices gives a nominal
+            parameter space in the thousands.
+        </p>
+
+        <p>
+            The nominal count overstates the difficulty, and any practitioner will say so. A handful of
+            devices usually dominate the sensitivity, and a screening sweep finds them in a few hundred runs,
+            so the space that actually matters is far smaller. The open question is whether a learned
+            proposal still helps once screening has already collapsed the problem, or whether it is solving
+            something the existing flow disposes of more cheaply. That is an empirical question and I have
+            not seen it answered.
         </p>
 
         <p>
@@ -355,13 +361,27 @@
             loop constantly.
         </p>
 
+        <p>
+            I should be careful calling this a gap, because reusing data across a verification campaign is
+            not a new thought in this field. Bayesian Model Fusion, from Li and colleagues at ICCAD 2012 and
+            extended to yield specifically at DAC 2014, does exactly this: it borrows schematic-level
+            simulation data to estimate post-layout performance, so that the late stage needs very few
+            samples of its own. The idea that earlier work should pay for later work is well established.
+        </p>
+
+        <p>
+            What I have not found is the same thought applied to the proposal distribution itself, as
+            opposed to the performance model. Those are different objects, and conditioning a sampler on the
+            corner and the spec is not obviously the same problem as fusing two performance models. But I am
+            claiming a smaller gap than I first thought, and someone closer to the literature may well know
+            it has been closed.
+        </p>
+
         <div class="highlight-box">
             <p style="margin-bottom:0;">
                 A proposal that took the spec threshold and the corner as <em>inputs</em>, rather than being
-                retrained per combination, would amortise one training cost across the whole campaign. The
-                machinery for conditional generative models is standard. What is missing is anyone having
-                asked the question in this setting, probably because the sampling literature is evaluated on
-                single-number benchmarks where amortisation earns no credit.
+                retrained per combination, would spread one training cost across a whole campaign. The
+                machinery for conditional generative models is standard.
             </p>
         </div>
 
@@ -369,8 +389,10 @@
             <strong>Failure is rarely one threshold.</strong> A bandgap reference has to hold its temperature
             coefficient and its supply rejection and its startup behaviour and its quiescent current. The
             failure region is a union of correlated regions, and the nested-subset construction assumes a
-            scalar metric you can anneal a threshold on. Extending that to a joint failure region over
-            several correlated specs is not obviously hard, but I could not find it done.
+            scalar metric you can anneal a threshold on. The standard fix is routine enough: define the
+            metric as the minimum normalised margin across all specs. What that leaves behind is the
+            genuinely awkward part, which is that the resulting failure region is usually several
+            disconnected lobes, and a mode-seeking objective will happily find one and miss the rest.
         </p>
 
         <p>
@@ -392,34 +414,28 @@
             incumbent tool would have spent.
         </p>
 
-        <h2>The Same Calculation Twice</h2>
+        <h2>Same Estimator, Different Oracle</h2>
 
         <p>
-            What interests me here is that this is not an analogy. It is the same computation.
+            Computational chemists have the same estimator problem. They want the probability of a molecular
+            configuration that almost never occurs, they have an unnormalised density from an energy
+            function, and they sample the tail with learned proposals, exact likelihoods and an annealing
+            schedule. That is the same apparatus as above, which is why the reading was worth doing.
         </p>
 
         <p>
-            In statistical physics and computational chemistry, you want the probability of a configuration
-            that almost never occurs: a protein folding a particular way, a molecule crossing an energy
-            barrier. You have an unnormalised density from the energy function and you need to sample the
-            tail. The machinery that has been built for that, learned proposals with exact likelihoods, doing
-            importance sampling against an unnormalised target, with annealing to bridge from easy
-            distributions to hard ones, is line for line the machinery above.
+            It is not quite the same problem, and I want to be accurate about the difference rather than
+            claim more than the similarity supports. A force field is cheap and differentiable, so you can
+            take gradients of the target. A SPICE deck is expensive and gives you no gradient at all, which
+            rules out a good deal of what the physics literature assumes. And the closer relative is
+            probably neither of these: subset simulation, from structural reliability engineering, is where
+            the nested-threshold construction actually comes from.
         </p>
 
         <p>
-            One field calls it equilibrium sampling and the other calls it high-sigma yield estimation. The
-            energy function is a force field in one case and a SPICE deck in the other. Swap the simulator and
-            the method transfers.
-        </p>
-
-        <p>
-            That kind of correspondence is usually where the useful borrowing happens, because the two
-            communities have spent their effort on different parts of the problem. The physics side has
-            thought much harder about annealing schedules and about diagnosing when a sampler has silently
-            failed. The EDA side has thought much harder about the thing that actually decides whether any of
-            it is usable: that every sample costs a simulator call, and the budget is counted in thousands,
-            not millions.
+            Same estimator, different oracle. The part worth borrowing is the diagnostic work, because that
+            community has thought hard about how to tell when a sampler has quietly failed, which is the
+            failure mode that matters most here.
         </p>
 
         <h2>References</h2>
@@ -428,8 +444,11 @@
             <li>[2] Papamakarios, G., et al. (2021). <a href="https://jmlr.org/papers/v22/19-1028.html" target="_blank" rel="noopener">Normalizing flows for probabilistic modeling and inference</a>. JMLR 22(57), 1-64.</li>
             <li>[3] Cadence. <a href="https://community.cadence.com/cadence_blogs_8/b/cic/posts/virtuoso-variation-option-reliable-high-yield-design-with-scaled-sigma-sampling" target="_blank" rel="noopener">Virtuoso Variation Option: reliable high-yield design with scaled-sigma sampling</a>.</li>
             <li>[4] Kanj, R., Joshi, R., &amp; Nassif, S. (2006). <a href="https://doi.org/10.1145/1146909.1146930" target="_blank" rel="noopener">Mixture importance sampling and its application to the analysis of SRAM designs in the presence of rare failure events</a>. DAC 2006.</li>
-            <li>[5] Noe, F., Olsson, S., Kohler, J., &amp; Wu, H. (2019). <a href="https://doi.org/10.1126/science.aaw1147" target="_blank" rel="noopener">Boltzmann generators: sampling equilibrium states of many-body systems with deep learning</a>. Science 365(6457).</li>
-            <li>[6] Shi, X., et al. (2024). <a href="https://doi.org/10.1145/3670474.3685973" target="_blank" rel="noopener">Machine learning for high sigma analog designs</a>. Invited, ICCAD 2024.</li>
+            <li>[5] Li, X., Zhang, W., Wang, F., Sun, S., &amp; Gu, C. (2012). <a href="https://doi.org/10.1145/2429384.2429519" target="_blank" rel="noopener">Efficient parametric yield estimation of analog/mixed-signal circuits via Bayesian model fusion</a>. ICCAD 2012.</li>
+            <li>[6] Sun, S., Li, X., &amp; Liu, H. (2013). <a href="https://doi.org/10.1109/ICCAD.2013.6691160" target="_blank" rel="noopener">Fast statistical analysis of rare circuit failure events via scaled-sigma sampling</a>. ICCAD 2013. Extended in <a href="https://doi.org/10.1109/TCAD.2015.2404895" target="_blank" rel="noopener">IEEE TCAD 34(7), 2015</a>.</li>
+            <li>[7] Au, S. K., &amp; Beck, J. L. (2001). <a href="https://doi.org/10.1016/S0266-8920(01)00019-4" target="_blank" rel="noopener">Estimation of small failure probabilities in high dimensions by subset simulation</a>. Probabilistic Engineering Mechanics 16(4), 263-277.</li>
+            <li>[8] Noe, F., Olsson, S., Kohler, J., &amp; Wu, H. (2019). <a href="https://doi.org/10.1126/science.aaw1147" target="_blank" rel="noopener">Boltzmann generators: sampling equilibrium states of many-body systems with deep learning</a>. Science 365(6457).</li>
+            <li>[9] Shi, X., et al. (2024). <a href="https://doi.org/10.1145/3670474.3685973" target="_blank" rel="noopener">Machine learning for high sigma analog designs</a>. Invited, ICCAD 2024.</li>
         </ul>
 
         <div class="footer">
