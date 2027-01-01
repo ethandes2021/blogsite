@@ -28,9 +28,11 @@
 
         <p>
             Now suppose that cell has a one-in-a-million chance of coming out of the fab unable to hold its
-            value. As a circuit, that sounds excellent. As a product, it is dead on arrival: a billion copies
-            at one in a million is a thousand broken bits on every single chip shipped. For the chip to work,
-            the individual cell needs a failure rate closer to one in a billion.
+            value. As a circuit, that sounds excellent. As a product, it is hopeless: a billion copies at one
+            in a million is a thousand broken bits on every chip shipped. Real parts carry redundancy and
+            error correction to mop up a handful of bad bits, but those schemes are sized for a handful. They
+            do not absorb a thousand. The per-cell rate has to come down to somewhere near one in a billion
+            before the repair budget covers what is left.
         </p>
 
         <p>
@@ -85,8 +87,8 @@
                 Measuring that to 10 percent needs on the order of \(10^{11}\) SPICE runs.
             </p>
             <p style="margin-bottom:0;">
-                At one millisecond per simulation, which would be fast, that is about three thousand years.
-                Buying a bigger compute cluster does not fix this. The exponent is too large.
+                At one second per simulation, which is optimistic for anything bigger than a bitcell, that is
+                about three thousand years of single-machine time.
             </p>
         </div>
 
@@ -99,10 +101,25 @@
         </p>
 
         <p>
-            Memory is the clearest case because of the replication, but the same bind applies to any
-            analogue block whose job is to hold a precise value: a bandgap reference, a low-dropout
-            regulator, a comparator. Digital logic mostly has margin to absorb mismatch. These do not. The
-            precision is the product.
+            A thousand cores brings three thousand years down to a few months, so compute does help. What
+            it does not survive is that this is not one number. You run it per spec, per process corner, per
+            temperature, and again after every design iteration. Multiply a few months by a dozen specs and
+            five corners and the schedule is gone.
+        </p>
+
+        <p>
+            It is worth being precise about which circuits actually live here, because the answer is
+            narrower than most write-ups imply. High sigma is driven by <strong>replication</strong>: SRAM
+            bitcells, sense amplifiers, the comparator bank in a flash ADC, standard cells characterised at
+            low voltage. Something instantiated a million times needs a per-instance failure rate a million
+            times lower than the chip-level target. The other driver is automotive zero-defect targets,
+            where the unit of account is escapes per million shipped.
+        </p>
+
+        <p>
+            A single bandgap reference on a die is not in this regime. It is signed off nearer four sigma
+            and trimmed at test, which is cheaper than designing the variation out. I mention this because
+            conflating the two is the fastest way to lose a reader who does this for a living.
         </p>
 
         <h2>The Existing Tools</h2>
@@ -113,11 +130,11 @@
         </p>
 
         <p>
-            <strong>Importance sampling</strong> is the approach behind Siemens' Solido Verify High-Sigma.
-            Rather than sampling from the real process distribution and waiting for a failure, you sample from
-            a different distribution chosen to produce failures often, then correct the resulting bias
-            arithmetically. If you draw from a proposal \(q(x)\) instead of the true density \(p(x)\), the
-            unbiased estimate is:
+            <strong>Importance sampling</strong> is the classical approach, introduced to this problem by
+            Kanj, Joshi and Nassif at DAC 2006. Rather than sampling from the real process distribution and
+            waiting for a failure, you sample from a different distribution chosen to produce failures
+            often, then correct the resulting bias arithmetically. If you draw from a proposal \(q(x)\)
+            instead of the true density \(p(x)\), the unbiased estimate is:
         </p>
 
         <div class="math-block">
@@ -138,9 +155,12 @@
         </p>
 
         <p>
-            Both work. The published comparisons suggest importance sampling wins when the problem is
-            low-dimensional enough that you can find a good proposal, and scaled-sigma sampling is more robust
-            when the dimension is high, at the cost of leaning on an extrapolation.
+            The commercial tools are less forthcoming about mechanism than the academic literature. Siemens
+            sells Solido High-Sigma Verifier on "machine learning modeling technology", promising
+            "brute-force accurate results with no extrapolation or assumptions" from three to six-plus
+            sigma, without saying in public what the model does. I am not going to guess. The point that
+            matters here is that every one of these methods has to decide where to spend a finite simulation
+            budget, and that decision is what the rest of this article is about.
         </p>
 
         <h2>The Hard Part</h2>
@@ -152,6 +172,22 @@
             samples land in the failure region carrying enormous weights, and the estimate swings by orders of
             magnitude between runs. Worse, it can look converged while being wrong, because the samples that
             would correct it are the ones \(q\) never produces.
+        </p>
+
+        <p>
+            Two details make this worse than ordinary estimator noise. The variance of the importance
+            sampling estimator can be <em>infinite</em>, not merely large, if the proposal has lighter tails
+            than the true density inside the failure region, in which case the confidence interval you
+            compute from the samples means nothing. And the error has a direction: a failure region the
+            proposal never visits is a contribution that silently goes missing, so the estimate comes out
+            <em>optimistic</em>. You are told the circuit is safer than it is, which is the one direction you
+            cannot afford to be wrong in.
+        </p>
+
+        <p>
+            There are standard defences. Mixing the proposal with a broad component puts a floor under the
+            weights, and effective sample size gives some warning when a handful of samples are carrying the
+            estimate. Both only diagnose regions the sampler actually reached, so neither closes the hole.
         </p>
 
         <p>
@@ -186,16 +222,34 @@
         </p>
 
         <div class="highlight-box">
-            <p>
-                This single requirement rules out most of modern generative modelling. A GAN has no tractable
-                density at all. A VAE gives a lower bound, not the value. A diffusion model can produce
-                excellent samples but getting an exact likelihood from one requires solving an ODE per sample
-                and is expensive and approximate.
-            </p>
             <p style="margin-bottom:0;">
-                Normalizing flows are the one family built around exactly this property.
+                That requirement is what narrows the field. A GAN has no tractable density at all. A VAE
+                gives a lower bound on the marginal rather than the value. A diffusion model samples well,
+                but extracting an exact likelihood means solving an ODE per sample.
             </p>
         </div>
+
+        <p>
+            It would be overstating it to say only normalizing flows qualify, and the classical methods prove
+            otherwise. A shifted Gaussian has a normalised density you can write down, which is exactly why
+            the 2006 mixture importance sampling work used one. Gaussian mixtures, the cross-entropy method
+            and autoregressive density models all satisfy the requirement too.
+        </p>
+
+        <p>
+            The honest claim is narrower. Flows are the most <em>expressive</em> family that keeps an exact
+            density essentially free, which makes them a generalisation of what the industry already does
+            rather than a replacement for it. A shifted Gaussian can only move the proposal in one direction
+            and keep its shape. A flow can bend it around a failure region that is curved, or in several
+            disconnected pieces, which is the case the classical method handles worst.
+        </p>
+
+        <p>
+            There is also a boundary worth not overstating. Continuous normalizing flows need the same ODE
+            solve I just held against diffusion models, and the probability-flow ODE of a diffusion model is
+            itself a continuous flow. The line between the two families is blurrier than a clean taxonomy
+            suggests.
+        </p>
 
         <h3>Normalizing Flows</h3>
 
@@ -233,8 +287,7 @@
         <p>
             So the model hands you a sample and, in the same breath, the exact normalised probability that it
             would have produced that sample. For image generation that second number is a curiosity. Here it
-            is the whole point: it is the denominator of the importance weight, and without it the estimator
-            does not exist.
+            is the whole point: it is the denominator of the importance weight.
         </p>
 
         <p>
@@ -265,7 +318,10 @@
         <p>
             Reading their implementation, each stage minimises a reverse KL divergence against a target formed
             from the nominal process density times a soft indicator over the current threshold band, and the
-            flow's own log-density feeds straight into the importance weight at the end. The paper reports
+            flow's own log-density feeds straight into the importance weight at the end. Reverse KL is worth
+            flagging, because that objective is mode-seeking: it is content to cover one lobe of the target
+            and ignore another. Given that a missed lobe is exactly the silent failure described above, the
+            choice of divergence is not a detail. The paper reports
             comparison against six baseline methods over ten test cases, with better estimation accuracy from
             fewer samples.
         </p>
