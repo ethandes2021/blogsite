@@ -26,8 +26,8 @@
             <p class="intro">
                 Distance measures are the foundation of many machine learning algorithms. From clustering to
                 classification,
-                recommendation systems to anomaly detection—understanding how we measure similarity and dissimilarity
-                between data points is crucial. In this visual guide, we'll explore the most important distance metrics
+                recommendation systems to anomaly detection, how we measure similarity and dissimilarity
+                between data points matters. In this visual guide, we'll explore the most important distance metrics
                 through interactive animations.
 
             <p>The animations are created with Manim (Mathematical Animation Engine) - the same library used by
@@ -67,7 +67,7 @@
             <h2>Euclidean Distance</h2>
 
             <p>
-                The most intuitive distance measure is Euclidean distance—the straight-line distance between two points.
+                The most intuitive distance measure is Euclidean distance, the straight-line distance between two points.
                 This is what we commonly think of as "distance" in everyday life.
             </p>
 
@@ -147,7 +147,7 @@
                 <li>Grid-based problems (chess moves, robot navigation)</li>
                 <li>When you want equal weight for each dimension</li>
                 <li>High-dimensional spaces (less affected by the curse of dimensionality)</li>
-                <li>More robust to outliers than Euclidean distance</li>
+                <li>Less affected by outliers than Euclidean distance</li>
             </ul>
 
             <h2>Minkowski Distance</h2>
@@ -214,7 +214,7 @@
             </ul>
 
             <div class="highlight-box">
-                <strong>Key Insight:</strong> Two documents could have very different word counts but be considered
+                <strong>Worth noting:</strong> Two documents could have very different word counts but be considered
                 similar
                 if they discuss the same topics. Cosine similarity captures this by focusing on the pattern of words
                 rather
@@ -291,7 +291,7 @@
             <div class="highlight-box">
                 <strong>Key Advantage:</strong> Unlike Euclidean distance, Mahalanobis distance naturally handles
                 features
-                with different scales and accounts for correlations, making it more robust for real-world data.
+                with different scales and accounts for correlations, which makes it more reliable on real-world data.
             </div>
 
             <h2>Choosing the Right Distance Metric</h2>
@@ -381,8 +381,7 @@
 
             <div class="warning-box">
                 <strong>Important:</strong> In high dimensions (>10 features), consider dimensionality reduction (PCA,
-                t-SNE) before applying distance-based algorithms, or use Manhattan distance which is more robust to high
-                dimensions.
+                t-SNE) before applying distance-based algorithms, or use Manhattan distance, which holds up better in high dimensions.
             </div>
 
             <h2>Practical Tips</h2>
@@ -424,7 +423,7 @@
 
             <ul>
                 <li>Euclidean distance is intuitive but requires feature scaling</li>
-                <li>Manhattan distance is more robust in high dimensions</li>
+                <li>Manhattan distance holds up better in high dimensions</li>
                 <li>Cosine similarity focuses on direction, not magnitude</li>
                 <li>Mahalanobis distance accounts for correlations and scale</li>
                 <li>Always experiment with multiple metrics</li>

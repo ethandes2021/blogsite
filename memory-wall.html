@@ -25,23 +25,22 @@
             Something that genuinely surprised me when I started looking into LLM inference is that the bottleneck
             almost never sits where you'd expect. You'd think with chips pushing nearly 2,000 TFLOP/s, the problem
             would be raw compute. It isn't. The GPU is mostly just waiting for data to arrive from memory.
-            There are two ways people are attacking this — one involves rethinking the hardware entirely, the other
-            involves some surprisingly elegant maths. I want to walk through both.
+            There are two ways people are attacking this. One involves rethinking the hardware entirely, the other
+            involves some surprisingly neat maths. I want to walk through both.
         </p>
 
         <h2>The Roofline Model: What's Actually Limiting Your Hardware</h2>
 
         <p>
             There's a simple framework called the <strong>Roofline Model</strong> (Williams et al., Berkeley 2009)
-            that I wish someone had shown me earlier — it makes a lot of hardware behaviour click into place.
+            that I wish someone had shown me earlier, and it makes a lot of hardware behaviour click into place.
             The core idea: for any computation, ask how many floating-point operations you do per byte you read
             from memory. This ratio is called <strong>arithmetic intensity</strong>.
         </p>
 
         <p>
             That single number tells you which of two limits you'll hit first. Every chip has two hard ceilings:
-            peak compute (FLOP/s) and peak memory bandwidth (bytes/s). If your arithmetic intensity is high —
-            lots of operations per byte — you're compute-bound and the chip is working flat out. If it's low,
+            peak compute (FLOP/s) and peak memory bandwidth (bytes/s). If your arithmetic intensity is high, meaning lots of operations per byte, you're compute-bound and the chip is working flat out. If it's low,
             you're memory-bound: the compute units are mostly idle, waiting for the next chunk of data to arrive.
             The crossover point between the two regimes is called the <em>ridge point</em>.
         </p>
@@ -53,7 +52,7 @@
         </p>
 
         <p>
-            A large matrix multiply (GEMM) with a big batch gets close — you reuse each weight many times
+            A large matrix multiply (GEMM) with a big batch gets close, because you reuse each weight many times
             across the batch, so arithmetic intensity is high. But token generation in an LLM? You're producing
             one token at a time, which means loading all the weights and KV-cache entries once each to do a
             relatively small amount of arithmetic. Arithmetic intensity collapses.
@@ -61,15 +60,15 @@
 
         <div class="highlight-box">
             <strong>Where does LLM inference sit?</strong> Attention during token generation has an arithmetic
-            intensity of roughly <strong>1–10 FLOPs/byte</strong> — that's 50–500× below the H100's ridge point.
+            intensity of roughly <strong>1–10 FLOPs/byte</strong>, which is 50–500× below the H100's ridge point.
             Every new token forces a full read of the entire KV-cache from HBM. In practice the GPU is running
             at something like 0.2–2% of its theoretical peak FLOP/s for this operation.
         </div>
 
         <p>
-            This is the memory wall. It's not really a flaw — it's a structural consequence of von Neumann
+            This is the memory wall. It's not really a flaw. It is a structural consequence of von Neumann
             architectures where compute has historically scaled faster than memory bandwidth. But it means that
-            for a lot of modern AI workloads, the right question isn't "how fast can we compute?" — it's
+            for a lot of modern AI workloads, the right question isn't "how fast can we compute?". It is
             "how fast can we move data?"
         </p>
 
@@ -78,19 +77,19 @@
         <p>
             To see why this is such a problem in practice, it helps to think about what the KV-cache actually is.
             During LLM inference, every transformer layer stores the Key and Value projections for all previous
-            tokens so they don't need to be recomputed. Reasonable idea — but it creates a memory structure
+            tokens so they don't need to be recomputed. Reasonable idea, but it creates a memory structure
             that grows linearly with context length and has to be fully read on every single generated token.
         </p>
 
         <div class="math-block">
             <p>For a model with \( L \) layers, hidden dimension \( d \), and \( T \) context tokens:</p>
             <p>\[ \text{KV-cache size} = 2 \times L \times T \times d \times \text{bytes\_per\_element} \]</p>
-            <p>Llama-3.1-70B at 128K tokens in FP16: \(\approx\) <strong>320 GB</strong> — four times the model weights.
+            <p>Llama-3.1-70B at 128K tokens in FP16: \(\approx\) <strong>320 GB</strong>, four times the model weights.
             </p>
         </div>
 
         <p>
-            At 3.35 TB/s of HBM bandwidth, reading 320 GB takes around 95 ms — and that's just the memory
+            At 3.35 TB/s of HBM bandwidth, reading 320 GB takes around 95 ms, and that is just the memory
             access, before any computation. You bottom out at roughly 10 tokens per second per chip for that
             context length, regardless of how beefy the ALUs are. The compute is irrelevant; you're just waiting
             for data.
@@ -100,8 +99,7 @@
 
         <p>
             One response is to ask whether the memory system itself is designed wrong, or at least not designed
-            for this use case. The bottleneck comes from the physical gap between the processor and its DRAM —
-            data has to cross a PCB, go through a memory controller, and eventually arrive many clock cycles later.
+            for this use case. The bottleneck comes from the physical gap between the processor and its DRAM. Data has to cross a PCB, go through a memory controller, and eventually arrive many clock cycles later.
             What if you closed that gap?
         </p>
 
@@ -111,21 +109,20 @@
 
         <ul>
             <li><strong>More on-chip SRAM.</strong> If your memory lives right next to your compute units on the
-                same die, access latency drops to near-zero and bandwidth shoots up. Graphcore's IPU takes this
-                pretty far — 900 MB of SRAM distributed across 1,472 tiles on one chip, giving 47.5 TB/s of
+                same die, access latency drops to near-zero and bandwidth shoots up. Graphcore's IPU takes this pretty far, with 900 MB of SRAM distributed across 1,472 tiles on one chip, giving 47.5 TB/s of
                 on-chip bandwidth (roughly 14× what the H100 gets from HBM). The catch is capacity: 900 MB versus
                 80 GB. But for workloads that fit, the bandwidth advantage is real.</li>
-            <li><strong>3D stacking.</strong> HBM itself was a step in this direction — DRAM dies stacked vertically
+            <li><strong>3D stacking.</strong> HBM itself was a step in this direction, with DRAM dies stacked vertically
                 on the same package as the compute die, connected via through-silicon vias. It shortens the memory
                 path without giving up capacity. Wafer-on-wafer (WoW) stacking goes further still, bonding
                 wafers face-to-face, which is how Graphcore's Bow IPU gets a 40% clock speed boost over its
                 predecessor.</li>
             <li><strong>Processing-in-Memory (PIM).</strong> Rather than moving data to compute, put some compute
-                next to the data. Samsung's HBM-PIM and SK Hynix's AiMX do this — you can run simple operations
+                next to the data. Samsung's HBM-PIM and SK Hynix's AiMX do this, so you can run simple operations
                 like adds or ReLUs inside the memory die before anything crosses the bus. Doesn't solve everything,
                 but reduces how much traffic actually needs to move.</li>
             <li><strong>Optical interconnects.</strong> This is more about multi-chip bandwidth than single-chip
-                memory, but Google's TPU v4 uses optical circuit switching between chips — physically tilting
+                memory, but Google's TPU v4 uses optical circuit switching between chips, physically tilting
                 mirrors to redirect light rather than converting optical signals to electrical ones at every hop.
                 It cuts interconnect power and lets you dynamically reconfigure network topology in milliseconds.</li>
         </ul>
@@ -144,16 +141,13 @@
 
         <p>
             Quantization is the obvious lever. If each KV-cache element is 16 bits and you can represent it
-            in 4 bits without wrecking accuracy, bandwidth demand drops 4× and your arithmetic intensity
-            quadruples — the workload shifts right on the roofline chart toward compute territory.
+            in 4 bits without wrecking accuracy, bandwidth demand drops 4× and your arithmetic intensity quadruples, the workload shifts right on the roofline chart toward compute territory.
         </p>
 
         <p>
-            The tricky part is that KV-cache quantization is harder than quantizing model weights. Weights are
-            fixed — you can calibrate a quantizer offline with a representative dataset, spend hours optimising
+            The tricky part is that KV-cache quantization is harder than quantizing model weights. Weights are fixed, so you can calibrate a quantizer offline with a representative dataset, spend hours optimising
             it, and then deploy. KV-cache entries are created at runtime, are unique to each user request, and
-            depend on inputs you've never seen before. The algorithm has to work <em>data-obliviously</em> —
-            it can't peek at the distribution of this particular prompt's keys and values before deciding how
+            depend on inputs you've never seen before. The algorithm has to work <em>data-obliviously</em>, so it cannot look at at the distribution of this particular prompt's keys and values before deciding how
             to compress them.
         </p>
 
@@ -170,7 +164,7 @@
         <h3>The Problem With Naive Compression</h3>
 
         <p>
-            Think of a KV vector like a bar chart — a list of hundreds of numbers, each a different height.
+            Think of a KV vector like a bar chart, a list of hundreds of numbers, each a different height.
             To save memory you want to round each number to fewer decimal places (quantization). The naive approach:
             pick a fixed set of "buckets" and map every number to its nearest bucket.
         </p>
@@ -178,7 +172,7 @@
         <p>
             The problem is that different vectors have wildly different shapes. One vector might have a few huge
             spikes and lots of near-zeros; another might be spread evenly. A fixed set of buckets that works
-            well for the first vector will waste precision — or miss values entirely — on the second.
+            well for the first vector will waste precision, or miss values entirely, on the second.
             Without looking at the data ahead of time, you don't know how to set the buckets.
         </p>
 
@@ -190,7 +184,7 @@
                 Why naive quantization breaks</div>
             <div style="display:flex; gap:32px; align-items:flex-end; flex-wrap:wrap;">
                 <div style="flex:1; min-width:200px;">
-                    <div style="font-size:12px; color:#4a5568; margin-bottom:8px; font-weight:600;">Original vector —
+                    <div style="font-size:12px; color:#4a5568; margin-bottom:8px; font-weight:600;">Original vector:
                         spiky, uneven</div>
                     <div style="display:flex; align-items:flex-end; gap:4px; height:70px;">
                         <div style="width:18px; background:#4299e1; height:12px; border-radius:2px 2px 0 0;"></div>
@@ -207,8 +201,7 @@
                 </div>
                 <div style="font-size:24px; color:#a0aec0; align-self:center;">→</div>
                 <div style="flex:1; min-width:200px;">
-                    <div style="font-size:12px; color:#4a5568; margin-bottom:8px; font-weight:600;">After rotation —
-                        smooth, predictable</div>
+                    <div style="font-size:12px; color:#4a5568; margin-bottom:8px; font-weight:600;">After rotation: smooth, predictable</div>
                     <div style="display:flex; align-items:flex-end; gap:4px; height:70px;">
                         <div style="width:18px; background:#68d391; height:30px; border-radius:2px 2px 0 0;"></div>
                         <div style="width:18px; background:#68d391; height:38px; border-radius:2px 2px 0 0;"></div>
@@ -219,8 +212,7 @@
                         <div style="width:18px; background:#68d391; height:29px; border-radius:2px 2px 0 0;"></div>
                         <div style="width:18px; background:#68d391; height:20px; border-radius:2px 2px 0 0;"></div>
                     </div>
-                    <div style="font-size:11px; color:#38a169; margin-top:8px;">✓ Now every coordinate looks similar —
-                        one set of buckets fits all</div>
+                    <div style="font-size:11px; color:#38a169; margin-top:8px;">✓ Now every coordinate looks similar, so one set of buckets fits all</div>
                 </div>
             </div>
         </div>
@@ -228,18 +220,16 @@
         <h3>Stage 1: Scramble, Then Compress</h3>
 
         <p>
-            TurboQuant's first insight is elegant: before you quantize, <strong>randomly rotate the vector</strong>.
-            Mathematically, multiplying by a random orthogonal matrix mixes all the coordinates together —
-            think of it like shuffling a deck of cards and then spreading the energy evenly across every slot.
+            TurboQuant's first step is simple: before you quantize, <strong>randomly rotate the vector</strong>.
+            Mathematically, multiplying by a random orthogonal matrix mixes all the coordinates together. Think of it like shuffling a deck of cards and then spreading the energy evenly across every slot.
         </p>
 
         <p>
-            After rotation, something remarkable happens. No matter what the original vector looked like —
-            spiky, flat, concentrated, spread out — the rotated coordinates all end up following the
+            After rotation, something useful happens. Whatever the original vector looked like, whether spiky, flat, concentrated or spread out, the rotated coordinates all end up following the
             <em>same predictable statistical distribution</em> (a Beta distribution, if you want the detail).
             The rotation erases the data-specific structure. You can now design one perfect set of
             quantization buckets offline, and it'll work well for every input you ever see.
-            Google calls this a <strong>Lloyd-Max quantizer</strong> — it's mathematically optimal for that
+            Google calls this a <strong>Lloyd-Max quantizer</strong>, and it is mathematically optimal for that
             known distribution.
         </p>
 
@@ -252,7 +242,7 @@
 
         <p>
             There's a catch. Attention doesn't care whether your reconstructed vectors are close in the
-            mean-squared-error sense — it cares about <strong>dot products</strong>. When query vector \(q\)
+            mean-squared-error sense. It cares about <strong>dot products</strong>. When query vector \(q\)
             looks up key vector \(k\) to decide "how much attention to pay here?", it computes \(q \cdot k\).
             Rounding errors in the compressed \(k\) introduce a systematic bias into this dot product, which
             skews the attention scores and corrupts the output.
@@ -315,11 +305,10 @@
         </div>
 
         <p>
-            TurboQuant's second stage fixes this. After quantizing with \((b{-}1)\) bits, there's a small leftover
-            error — the difference between the original vector and its compressed version. Instead of discarding it,
+            TurboQuant's second stage fixes this. After quantizing with \((b{-}1)\) bits, there's a small leftover error, the difference between the original vector and its compressed version. Instead of discarding it,
             TurboQuant stores a single extra bit: the <em>sign</em> of the dot product between that leftover error
             and a random ±1 vector. One bit. Sounds useless, but mathematically that sign is an
-            <strong>unbiased estimator</strong> of the inner product of the error — meaning on average, it
+            <strong>unbiased estimator</strong> of the inner product of the error, meaning that on average, it
             corrects the bias perfectly. This is the <strong>Quantized Johnson-Lindenstrauss (QJL)</strong> trick.
         </p>
 
@@ -328,8 +317,7 @@
 
         <p>
             The theory is satisfying, but I was more curious about whether the algorithm structure maps well onto
-            an actual GPU. The operations involved — a random rotation (matrix multiply) plus coordinate-wise
-            scalar quantization — are <strong>fully vectorisable</strong> with no data-dependent branches and no
+            an actual GPU. The operations involved, a random rotation (matrix multiply) plus coordinate-wise scalar quantization, are <strong>fully vectorisable</strong> with no data-dependent branches and no
             codebook lookups. It fits naturally onto tensor cores. There's already a Triton kernel implementation
             for it.
         </p>
@@ -346,24 +334,24 @@
         </div>
 
         <ul>
-            <li><strong>Up to 8× speedup</strong> in attention logit computation at 4-bit — not because the maths
+            <li><strong>Up to 8× speedup</strong> in attention logit computation at 4-bit, and not because the maths
                 got faster, but because 4× fewer bytes are crossing the HBM bus per token.</li>
             <li><strong>6× reduction in KV-cache memory</strong> across LongBench workloads (Llama-3.1-8B,
                 Ministral-7B).</li>
             <li><strong>No measurable accuracy loss at 3.5-bit</strong> across all LongBench tasks. At 2.5-bit,
-                the average score drops 0.62 points out of 50 — pretty marginal.</li>
+                the average score drops 0.62 points out of 50, which is marginal.</li>
         </ul>
 
         <p>
             On needle-in-a-haystack retrieval at 104K context length it scores 0.997 versus full precision's 1.0.
-            KIVI — probably the closest prior method — scores 0.981 at the same compression ratio.
+            KIVI, probably the closest prior method, scores 0.981 at the same compression ratio.
         </p>
 
         <h2>Two Approaches, Same Problem</h2>
 
         <p>
             What I find interesting is that the hardware approach and the algorithmic approach are actually attacking
-            the same constraint from opposite ends — you can see this clearly in terms of the roofline model.
+            the same constraint from opposite ends. You can see this clearly in terms of the roofline model.
         </p>
 
         <ul>
@@ -372,7 +360,7 @@
                 that an attention workload which was memory-bound on an H100 might become compute-limited.
             </li>
             <li><strong>Algorithmic approach:</strong> increase arithmetic intensity by reducing data volume.
-                4-bit quantization doesn't speed up any computation — it just reduces bytes transferred by 4×,
+                4-bit quantization doesn't speed up any computation. It just reduces bytes transferred by 4×,
                 moving the workload <em>right</em> on the chart toward compute-bound territory.</li>
         </ul>
 
@@ -384,8 +372,7 @@
         <h2>Where Each Approach Falls Short</h2>
 
         <p>
-            Neither is a complete fix. On the hardware side, more on-chip SRAM means less capacity — 900 MB
-            is nowhere near enough to hold a frontier model, so you end up with complex pipeline-parallel
+            Neither is a complete fix. On the hardware side, more on-chip SRAM means less capacity. 900 MB is nowhere near enough to hold a frontier model, so you end up with complex pipeline-parallel
             setups splitting layers across many chips. SRAM density also grows slowly; model sizes and context
             lengths are outrunning it.
         </p>
@@ -395,14 +382,13 @@
             "near-optimal on average" isn't the same as "lossless for every input." Unusual attention patterns
             or adversarial prompts could land in the tail of the Beta distribution where the quantizer is
             least accurate. And there's a hard floor: Shannon's rate-distortion theory says at \(b\) bits
-            per coordinate you can't compress better than \(\frac{1}{4^b}\). TurboQuant is within 2.7× of
-            that — the remaining factor is provably unrecoverable without seeing the input distribution first.
+            per coordinate you can't compress better than \(\frac{1}{4^b}\). TurboQuant is within 2.7× of that, and the remaining factor is provably unrecoverable without seeing the input distribution first.
         </p>
 
         <h2>Why This Is Only Going to Get More Relevant</h2>
 
         <p>
-            The memory wall has been widening since the 1980s — compute density has historically doubled every
+            The memory wall has been widening since the 1980s. Compute density has historically doubled every
             2–3 years while memory bandwidth doubles every 4–5. The KV-cache version of this problem is
             relatively new but the underlying tension isn't.
         </p>
@@ -415,8 +401,7 @@
         </p>
 
         <p>
-            I think what's genuinely interesting about papers like TurboQuant is that they bring real theoretical
-            machinery — information theory, random matrix theory — to what could easily be treated as a pure
+            I think what's genuinely interesting about papers like TurboQuant is that they bring real theoretical machinery, information theory and random matrix theory, to what could easily be treated as a pure
             engineering problem of tweaking hyperparameters until accuracy holds. When you can prove your
             compression scheme is within a constant factor of the information-theoretic optimum, you've
             actually understood the problem rather than just found a workaround for it.
