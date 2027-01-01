@@ -29,7 +29,7 @@
             involves some surprisingly neat maths. I want to walk through both.
         </p>
 
-        <h2>The Roofline Model: What's Actually Limiting Your Hardware</h2>
+        <h2>The Roofline Model</h2>
 
         <p>
             There's a simple framework called the <strong>Roofline Model</strong> (Williams et al., Berkeley 2009)
@@ -72,7 +72,7 @@
             "how fast can we move data?"
         </p>
 
-        <h2>Why the KV-Cache Makes This So Bad</h2>
+        <h2>The KV-Cache</h2>
 
         <p>
             To see why this is such a problem in practice, it helps to think about what the KV-cache actually is.
@@ -95,7 +95,7 @@
             for data.
         </p>
 
-        <h2>Approach 1: Fix the Hardware</h2>
+        <h2>Fixing the Hardware</h2>
 
         <p>
             One response is to ask whether the memory system itself is designed wrong, or at least not designed
@@ -132,7 +132,7 @@
             attention lands closer to the compute-bound region.
         </p>
 
-        <h2>Approach 2: Fix the Algorithm</h2>
+        <h2>Fixing the Algorithm</h2>
 
         <p>
             The other direction is to just reduce how much data needs to move in the first place. If the pipe
@@ -151,7 +151,7 @@
             to compress them.
         </p>
 
-        <h2>Google's TurboQuant: A Clever Algorithmic Solution</h2>
+        <h2>TurboQuant</h2>
 
         <p>
             I came across <strong>TurboQuant</strong> (Zandieh et al., Google Research, ICLR 2026) recently and
@@ -161,7 +161,7 @@
             you're close to the best anyone could ever do.
         </p>
 
-        <h3>The Problem With Naive Compression</h3>
+        <h3>Naive Compression</h3>
 
         <p>
             Think of a KV vector like a bar chart, a list of hundreds of numbers, each a different height.
@@ -217,7 +217,7 @@
             </div>
         </div>
 
-        <h3>Stage 1: Scramble, Then Compress</h3>
+        <h3>Stage 1: Scramble</h3>
 
         <p>
             TurboQuant's first step is simple: before you quantize, <strong>randomly rotate the vector</strong>.
@@ -238,7 +238,7 @@
             So rotate the data into a shape you <em>already know</em>.
         </div>
 
-        <h3>Stage 2: Fix the Bias</h3>
+        <h3>Stage 2: Debias</h3>
 
         <p>
             There's a catch. Attention doesn't care whether your reconstructed vectors are close in the
@@ -313,7 +313,7 @@
         </p>
 
 
-        <h2>Does It Actually Help on Real Hardware?</h2>
+        <h2>On Real Hardware</h2>
 
         <p>
             The theory is satisfying, but I was more curious about whether the algorithm structure maps well onto
@@ -369,7 +369,7 @@
             is obviously better than either alone.
         </p>
 
-        <h2>Where Each Approach Falls Short</h2>
+        <h2>Where Each Falls Short</h2>
 
         <p>
             Neither is a complete fix. On the hardware side, more on-chip SRAM means less capacity. 900 MB is nowhere near enough to hold a frontier model, so you end up with complex pipeline-parallel
@@ -385,7 +385,7 @@
             per coordinate you can't compress better than \(\frac{1}{4^b}\). TurboQuant is within 2.7× of that, and the remaining factor is provably unrecoverable without seeing the input distribution first.
         </p>
 
-        <h2>Why This Is Only Going to Get More Relevant</h2>
+        <h2>What Comes Next</h2>
 
         <p>
             The memory wall has been widening since the 1980s. Compute density has historically doubled every
