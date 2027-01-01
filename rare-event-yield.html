@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verifying a Circuit That Fails Once in a Billion</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <a href="index.html" class="back-button">← Back to Blog</a>
+        <div class="article-header-row">
+            <div class="article-header-text">
+                <h1>Verifying a Circuit That Fails Once in a Billion</h1>
+            </div>
+            <img src="assets/images/rare-event-banner.svg" alt="Rare event sampling banner"
+                class="article-banner-side">
+        </div>
+
+        <p class="intro">
+            I have been working with normalizing flows this year, on the generative modelling side, where the
+            thing you care about is drawing samples from a distribution you can only evaluate up to a constant.
+            I went looking for where else that problem shows up and found it in a place I did not expect:
+            signing off analogue circuits. The two fields do not cite each other much, but they are solving the
+            same problem.
+        </p>
+
+        <p>
+            This is a write-up of what the analogue verification problem actually is, what the commercial tools
+            already do about it, and why a particular class of generative model turns out to be the right shape
+            for the part that is still hard.
+        </p>
+
+        <h2>The Arithmetic Is the Whole Problem</h2>
+
+        <p>
+            Every transistor comes out of the fab slightly different from its neighbour. Threshold voltages
+            vary, oxide thickness varies, doping varies. For most digital logic this does not matter much,
+            because the circuit has margin. For an analogue block such as a bandgap reference, a low-dropout
+            regulator or a comparator, it matters enormously: the circuit's whole job is to hold a precise
+            value, and mismatch is the thing stopping it.
+        </p>
+
+        <p>
+            So you run Monte Carlo. Sample the process parameters from their statistical distribution, run
+            SPICE, check whether the output is in spec, repeat. The failure rate you measure is your yield.
+            This is straightforward and it is the accepted gold standard. The difficulty is purely one of
+            counting.
+        </p>
+
+        <p>
+            A Monte Carlo estimate of a probability \(p\) from \(N\) samples has a relative error of roughly:
+        </p>
+
+        <div class="math-block">
+            <p>\[ \frac{\sigma_{\hat{p}}}{p} \approx \frac{1}{\sqrt{Np}} \]</p>
+        </div>
+
+        <p>
+            Rearrange that for the sample count. To pin down \(p\) to within 10 percent you need about
+            \(N = 100/p\) samples. The \(p\) is in the denominator, and that is the entire difficulty.
+        </p>
+
+        <div class="highlight-box">
+            <p>
+                A one-sided 6 sigma spec limit corresponds to a failure probability of about \(1 \times 10^{-9}\).
+                Measuring that to 10 percent needs on the order of \(10^{11}\) SPICE runs.
+            </p>
+            <p style="margin-bottom:0;">
+                At one millisecond per simulation, which would be fast, that is about three thousand years.
+                Buying a bigger compute cluster does not fix this. The exponent is too large.
+            </p>
+        </div>
+
+        <p>
+            It is worth being careful with the word "sigma" here, because two conventions collide. The
+            manufacturing-quality usage of "six sigma" includes a 1.5 sigma shift and works out at 3.4 defects
+            per million. The circuit-design usage means what it says: the spec limit sits six standard
+            deviations from the nominal, and the one-sided normal tail beyond it is about \(10^{-9}\). This
+            article means the second one.
+        </p>
+
+        <p>
+            Why would anyone need that? Because blocks get replicated. An SRAM bit cell is instantiated
+            millions of times on a die, so a per-cell failure rate of \(10^{-6}\) is a dead chip. The same
+            logic applies to anything safety-related, where you are not estimating a yield so much as
+            producing evidence for a certification argument.
+        </p>
+
+        <h2>What the Tools Already Do</h2>
+
+        <p>
+            This is a well-known problem with mature commercial answers, and it is worth saying so clearly
+            before suggesting anything new. Two approaches dominate.
+        </p>
+
+        <p>
+            <strong>Importance sampling</strong> is the approach behind Siemens' Solido Verify High-Sigma.
+            Rather than sampling from the real process distribution and waiting for a failure, you sample from
+            a different distribution chosen to produce failures often, then correct the resulting bias
+            arithmetically. If you draw from a proposal \(q(x)\) instead of the true density \(p(x)\), the
+            unbiased estimate is:
+        </p>
+
+        <div class="math-block">
+            <p>\[ \hat{P}_{fail} = \frac{1}{N} \sum_{i=1}^{N} \mathbb{1}[x_i \in F] \, \frac{p(x_i)}{q(x_i)}, \qquad x_i \sim q \]</p>
+        </div>
+
+        <p>
+            Each sample is reweighted by how much more likely the proposal was to produce it than reality was.
+            Sample ten thousand times more often from the failure region, count each of those samples for ten
+            thousand times less.
+        </p>
+
+        <p>
+            <strong>Scaled-sigma sampling</strong>, available in Cadence Virtuoso among others, takes a
+            different route: inflate the variance of every process variable by a factor, measure the failure
+            rate at several inflated settings where failures are common, then extrapolate analytically back to
+            the real variance. Cadence describes it as reaching 4 to 6 sigma without billions of simulations.
+        </p>
+
+        <p>
+            Both work. The published comparisons suggest importance sampling wins when the problem is
+            low-dimensional enough that you can find a good proposal, and scaled-sigma sampling is more robust
+            when the dimension is high, at the cost of leaning on an extrapolation.
+        </p>
+
+        <h2>The Part That Is Still Hard</h2>
+
+        <p>
+            Importance sampling is only as good as its proposal. The estimator is unbiased for any \(q\) with
+            the right support, but its variance depends entirely on how well \(q\) matches the region that
+            matters. A poorly chosen proposal gives an estimator that is unbiased and useless: a handful of
+            samples land in the failure region carrying enormous weights, and the estimate swings by orders of
+            magnitude between runs. Worse, it can look converged while being wrong, because the samples that
+            would correct it are the ones \(q\) never produces.
+        </p>
+
+        <p>
+            Classically the proposal is a shifted Gaussian, with the shift found by some search for the most
+            probable failure point. This works when the failure region is a single well-behaved lobe out along
+            one direction. It degrades when the failure region is disconnected, curved, or when there are
+            hundreds of correlated variables and the relevant directions are not obvious. That is exactly the
+            regime a real mixed-signal block lives in.
+        </p>
+
+        <p>
+            So the question becomes: can the proposal be learned from the simulations you are running anyway,
+            rather than assumed?
+        </p>
+
+        <h2>Why a Flow, Specifically</h2>
+
+        <p>
+            This is a generative modelling problem. You want a model that produces samples concentrated where
+            the failures are. But look again at the estimator above, because it constrains which generative
+            model you are allowed to use:
+        </p>
+
+        <div class="math-block">
+            <p>\[ w_i = \frac{p(x_i)}{q(x_i)} \]</p>
+        </div>
+
+        <p>
+            The weight requires \(q(x_i)\), the exact probability density the model assigned to the sample it
+            just produced. Not a bound on it, not a score, not a relative comparison. The actual normalised
+            number.
+        </p>
+
+        <div class="highlight-box">
+            <p>
+                This single requirement rules out most of modern generative modelling. A GAN has no tractable
+                density at all. A VAE gives a lower bound, not the value. A diffusion model can produce
+                excellent samples but getting an exact likelihood from one requires solving an ODE per sample
+                and is expensive and approximate.
+            </p>
+            <p style="margin-bottom:0;">
+                Normalizing flows are the family built around exactly this property. A flow is an invertible
+                map from a simple base distribution to a complicated one, and the change-of-variables formula
+                gives the exact density of every sample as a by-product of generating it, via the log-determinant
+                of the Jacobian.
+            </p>
+        </div>
+
+        <p>
+            It is an unusual situation. Flows have lost ground to diffusion models on image generation, where
+            sample quality is what is being judged and nobody needs a normalised density. For this problem the
+            ranking inverts, because the density is not a diagnostic, it is load-bearing. The estimator does
+            not work without it.
+        </p>
+
+        <h2>How This Has Been Done</h2>
+
+        <p>
+            Gao, Zhang, Daniel and Boning at MIT published this approach at DAC 2024 as NOFIS, normalizing
+            flow assisted importance sampling. The idea I find neat is that they do not try to learn the final
+            proposal in one go.
+        </p>
+
+        <p>
+            Learning a proposal for a \(10^{-9}\) event directly is circular: training needs samples from the
+            failure region, and you cannot get samples from the failure region without already having a good
+            proposal. NOFIS sidesteps this with a sequence of nested subset events, which is an annealing
+            schedule in disguise. You start with a loose threshold that fails often, fit a flow to that, use
+            it to reach a tighter threshold, and tighten in stages until you reach the real spec limit. Each
+            stage is an easy problem because the previous stage has already moved the proposal most of the
+            way.
+        </p>
+
+        <p>
+            Reading their implementation, each stage minimises a reverse KL divergence against a target formed
+            from the nominal process density times a soft indicator over the current threshold band, and the
+            flow's own log-density feeds straight into the importance weight at the end. The paper reports
+            comparison against six baseline methods over ten test cases, with better estimation accuracy from
+            fewer samples.
+        </p>
+
+        <h2>What This Does Not Solve</h2>
+
+        <p>
+            I want to be careful not to oversell this, because the sampling literature has a long history of
+            methods that work beautifully on synthetic benchmarks and disappoint on real circuits.
+        </p>
+
+        <p>
+            Training the flow costs simulator calls. The annealing stages each need samples evaluated through
+            the simulator, so the accounting that matters is total SPICE calls including training, not just
+            the final estimation pass. A method is only a win if that total beats what the incumbent tool
+            would have spent.
+        </p>
+
+        <p>
+            Dimensionality remains the open question. The public NOFIS repository contains only synthetic test
+            cases, with the circuit examples withheld as proprietary, so the dimensionality it was actually
+            validated at is not something an outside reader can check. Importance sampling in general becomes
+            harder as dimension grows, and a learned proposal does not repeal that.
+        </p>
+
+        <p>
+            And there is a verification problem at the centre of all of this that no method escapes. If the
+            whole point is that you cannot afford to run the \(10^{11}\) simulations, then you also cannot
+            afford to run them to check that your clever estimate was right. Validation has to happen at
+            moderate sigma where brute force is still affordable, and you are extrapolating a trust argument
+            out to where it is not. For a DO-254 or ISO 26262 submission, where the question is not only
+            whether the number is right but whether you can defend how you got it, that is a real obstacle
+            and a methodological one rather than a technical one.
+        </p>
+
+        <h2>Why I Think the Connection Is Worth Making</h2>
+
+        <p>
+            What interests me here is that this is not an analogy. It is the same computation.
+        </p>
+
+        <p>
+            In statistical physics and computational chemistry, you want the probability of a configuration
+            that almost never occurs: a protein folding a particular way, a molecule crossing an energy
+            barrier. You have an unnormalised density from the energy function and you need to sample the
+            tail. The machinery that has been built for that, learned proposals with exact likelihoods, doing
+            importance sampling against an unnormalised target, with annealing to bridge from easy
+            distributions to hard ones, is line for line the machinery above.
+        </p>
+
+        <p>
+            One field calls it equilibrium sampling and the other calls it high-sigma yield estimation. The
+            energy function is a force field in one case and a SPICE deck in the other. Swap the simulator and
+            the method transfers.
+        </p>
+
+        <p>
+            That kind of correspondence is usually where the useful borrowing happens, because the two
+            communities have spent their effort on different parts of the problem. The physics side has
+            thought much harder about annealing schedules and about diagnosing when a sampler has silently
+            failed. The EDA side has thought much harder about the thing that actually decides whether any of
+            it is usable: that every sample costs a simulator call, and the budget is counted in thousands,
+            not millions.
+        </p>
+
+        <h2>References</h2>
+        <ul style="font-size: 0.9em; color: #4a5568;">
+            <li>[1] Gao, Z., Zhang, D., Daniel, L., &amp; Boning, D. S. (2024). <a href="https://doi.org/10.1145/3649329.3658459" target="_blank" rel="noopener">NOFIS: Normalizing flow for rare circuit failure analysis</a>. DAC 2024. Preprint: <a href="https://arxiv.org/abs/2310.19167" target="_blank" rel="noopener">arXiv:2310.19167</a>. <a href="https://github.com/zhengqigao/NOFIS-DAC24/" target="_blank" rel="noopener">Code</a>.</li>
+            <li>[2] Papamakarios, G., et al. (2021). <a href="https://jmlr.org/papers/v22/19-1028.html" target="_blank" rel="noopener">Normalizing flows for probabilistic modeling and inference</a>. JMLR 22(57), 1-64.</li>
+            <li>[3] Cadence. <a href="https://community.cadence.com/cadence_blogs_8/b/cic/posts/virtuoso-variation-option-reliable-high-yield-design-with-scaled-sigma-sampling" target="_blank" rel="noopener">Virtuoso Variation Option: reliable high-yield design with scaled-sigma sampling</a>.</li>
+            <li>[4] Kanj, R., Joshi, R., &amp; Nassif, S. (2006). <a href="https://doi.org/10.1145/1146909.1146930" target="_blank" rel="noopener">Mixture importance sampling and its application to the analysis of SRAM designs in the presence of rare failure events</a>. DAC 2006.</li>
+            <li>[5] Noe, F., Olsson, S., Kohler, J., &amp; Wu, H. (2019). <a href="https://doi.org/10.1126/science.aaw1147" target="_blank" rel="noopener">Boltzmann generators: sampling equilibrium states of many-body systems with deep learning</a>. Science 365(6457).</li>
+            <li>[6] Shi, X., et al. (2024). <a href="https://doi.org/10.1145/3670474.3685973" target="_blank" rel="noopener">Machine learning for high sigma analog designs</a>. Invited, ICCAD 2024.</li>
+        </ul>
+
+        <div class="footer">
+            <p>Published on January 1, 2027</p>
+        </div>
+    </div>
+</body>
+
+</html>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a202c"/>
+      <stop offset="100%" style="stop-color:#2d3748"/>
+    </linearGradient>
+    <linearGradient id="nom" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#4299e1" stop-opacity="0.85"/>
+      <stop offset="100%" style="stop-color:#4299e1" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="prop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#f6ad55" stop-opacity="0.85"/>
+      <stop offset="100%" style="stop-color:#f6ad55" stop-opacity="0.12"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bg)"/>
+
+  <!-- baseline -->
+  <line x1="70" y1="310" x2="740" y2="310" stroke="#718096" stroke-width="2"/>
+
+  <!-- nominal distribution, centred left -->
+  <path d="M70,310 C170,310 180,120 260,120 C340,120 350,310 450,310 Z" fill="url(#nom)" stroke="#4299e1" stroke-width="2.5"/>
+
+  <!-- shifted proposal over the failure region -->
+  <path d="M430,310 C510,310 520,170 580,170 C640,170 650,310 730,310 Z" fill="url(#prop)" stroke="#f6ad55" stroke-width="2.5" stroke-dasharray="7,5"/>
+
+  <!-- spec limit -->
+  <line x1="560" y1="90" x2="560" y2="330" stroke="#fc8181" stroke-width="2.5"/>
+  <text x="568" y="108" fill="#fc8181" font-family="sans-serif" font-size="15" font-weight="bold">spec limit</text>
+
+  <!-- labels -->
+  <text x="196" y="150" fill="#90cdf4" font-family="sans-serif" font-size="15">process variation</text>
+  <text x="508" y="200" fill="#fbd38d" font-family="sans-serif" font-size="15">learned proposal</text>
+
+  <text x="70" y="62" fill="#f7fafc" font-family="sans-serif" font-size="30" font-weight="bold">Sampling the Tail</text>
+  <text x="70" y="88" fill="#a0aec0" font-family="sans-serif" font-size="16">Rare-event yield estimation for analogue circuits</text>
+
+  <text x="70" y="352" fill="#718096" font-family="sans-serif" font-size="14">failure probability ~1e-9</text>
+  <text x="600" y="352" fill="#718096" font-family="sans-serif" font-size="14">6 sigma</text>
+</svg>
