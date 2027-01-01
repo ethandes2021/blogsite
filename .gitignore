@@ -12,3 +12,6 @@
 
 # Superseded resume drafts, kept locally only
 resume/previous/
+
+# Company-specific resume variants stay local
+resume/*ASIC*
