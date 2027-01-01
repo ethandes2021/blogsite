@@ -21,17 +21,24 @@
         </div>
 
         <p class="intro">
-            I have been working with normalizing flows this year, on the generative modelling side, where the
-            thing you care about is drawing samples from a distribution you can only evaluate up to a constant.
-            I went looking for where else that problem shows up and found it in a place I did not expect:
-            signing off analogue circuits. The two fields do not cite each other much, but they are solving the
-            same problem.
+            Proving by simulation that an analogue circuit fails no more than once in a billion parts would
+            take roughly three thousand years of SPICE. That is not rhetorical. It is what the arithmetic
+            says, and no amount of extra compute fixes it, because the number of samples you need scales as
+            one over the probability you are trying to measure.
         </p>
 
         <p>
-            This is a write-up of what the analogue verification problem actually is, what the commercial
-            tools already do about it, why one particular class of generative model turns out to be the right
-            shape for it, and which parts of it I think are genuinely still open.
+            Every analogue design house runs into this at sign-off, and the industry has two established
+            workarounds. I got interested in a third, which comes from an unexpected direction: the
+            generative models built by computational physicists to sample rare molecular configurations turn
+            out to solve this exact problem. Not by analogy. It is the same computation with a different
+            simulator plugged into it.
+        </p>
+
+        <p>
+            What follows is the arithmetic of why sign-off is hard, what the commercial tools do about it,
+            why one specific family of machine learning model is the only one mathematically allowed to help,
+            and which parts of the problem I think are genuinely still open.
         </p>
 
         <h2>The Arithmetic Is the Whole Problem</h2>
@@ -178,12 +185,49 @@
                 and is expensive and approximate.
             </p>
             <p style="margin-bottom:0;">
-                Normalizing flows are the family built around exactly this property. A flow is an invertible
-                map from a simple base distribution to a complicated one, and the change-of-variables formula
-                gives the exact density of every sample as a by-product of generating it, via the log-determinant
-                of the Jacobian.
+                Normalizing flows are the one family built around exactly this property.
             </p>
         </div>
+
+        <h3>What a Normalizing Flow Is</h3>
+
+        <p>
+            The idea is a learned change of variables, and it is worth spelling out because the name is
+            opaque and the mechanism is not.
+        </p>
+
+        <p>
+            Start with a distribution you can sample from trivially: a standard multivariate Gaussian. Now
+            push every sample through a function \(f\) that you have designed to be invertible. The points
+            come out somewhere else, clustered differently, and what you have on the output side is a new and
+            much more complicated distribution. Train \(f\) by adjusting its parameters until that output
+            distribution is the one you wanted.
+        </p>
+
+        <p>
+            The useful part is what invertibility buys. Because \(f\) is a one-to-one map, no probability
+            is created or destroyed, it is only moved around and locally stretched or compressed. The
+            Jacobian determinant is precisely that local stretch factor, so the density at the output is the
+            density at the input divided by how much the map expanded the space there:
+        </p>
+
+        <div class="math-block">
+            <p>\[ \log q(x) = \log q_0(f^{-1}(x)) - \log \left| \det \frac{\partial f}{\partial z} \right| \]</p>
+        </div>
+
+        <p>
+            This is the change-of-variables formula from any engineering calculus course, the same one that
+            puts an \(r\) in front of the integrand when you switch to polar coordinates. A flow is built
+            from layers whose Jacobian determinant is cheap to compute by construction, usually triangular,
+            so the stretch factor comes out almost free while you generate the sample.
+        </p>
+
+        <p>
+            So the model hands you a sample and, in the same breath, the exact normalised probability that it
+            would have produced that sample. For image generation that second number is a curiosity. Here it
+            is the whole point: it is the denominator of the importance weight, and without it the estimator
+            does not exist.
+        </p>
 
         <p>
             It is an unusual situation. Flows have lost ground to diffusion models on image generation, where
