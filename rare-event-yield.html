@@ -29,9 +29,9 @@
         </p>
 
         <p>
-            This is a write-up of what the analogue verification problem actually is, what the commercial tools
-            already do about it, and why a particular class of generative model turns out to be the right shape
-            for the part that is still hard.
+            This is a write-up of what the analogue verification problem actually is, what the commercial
+            tools already do about it, why one particular class of generative model turns out to be the right
+            shape for it, and which parts of it I think are genuinely still open.
         </p>
 
         <h2>The Arithmetic Is the Whole Problem</h2>
@@ -218,35 +218,70 @@
             fewer samples.
         </p>
 
-        <h2>What This Does Not Solve</h2>
+        <h2>So Is It Solved?</h2>
 
         <p>
-            I want to be careful not to oversell this, because the sampling literature has a long history of
-            methods that work beautifully on synthetic benchmarks and disappoint on real circuits.
+            That was my first reaction on finding NOFIS: a good method exists, the problem is closed, move
+            on. Reading more carefully, what is solved is the clean version of the problem. One scalar
+            performance metric, one threshold, one corner, a dimensionality the authors could handle. Real
+            sign-off is none of those things, and the gaps are specific enough to name.
         </p>
 
         <p>
-            Training the flow costs simulator calls. The annealing stages each need samples evaluated through
-            the simulator, so the accounting that matters is total SPICE calls including training, not just
-            the final estimation pass. A method is only a win if that total beats what the incumbent tool
-            would have spent.
+            <strong>Dimensionality is the acknowledged weak point.</strong> Importance sampling degrades as
+            the number of variables grows, and a learned proposal does not repeal that. A real mixed-signal
+            block has several mismatch parameters per transistor, so a few hundred devices means a parameter
+            space in the thousands. The public NOFIS repository contains only synthetic test cases, with the
+            circuit examples withheld as proprietary, so an outside reader cannot tell what dimensionality it
+            was actually validated at. The fact that scaled-sigma sampling remains commercially popular
+            despite being the cruder method is evidence that nobody has fully solved this.
         </p>
 
         <p>
-            Dimensionality remains the open question. The public NOFIS repository contains only synthetic test
-            cases, with the circuit examples withheld as proprietary, so the dimensionality it was actually
-            validated at is not something an outside reader can check. Importance sampling in general becomes
-            harder as dimension grows, and a learned proposal does not repeal that.
+            <strong>Every estimate is trained from scratch.</strong> This is the gap I find most interesting,
+            because it is a mismatch between how the method is framed and how the work is actually done. NOFIS
+            learns a proposal for one failure probability: this circuit, this spec, this corner. But nobody
+            signs off one number. You sign off a block against a dozen specs, across process corners, across
+            temperature, and then the customer asks for it on a different process and you do the whole thing
+            again. An IP house whose business is retargeting proven analogue blocks to new nodes runs this
+            loop constantly.
+        </p>
+
+        <div class="highlight-box">
+            <p style="margin-bottom:0;">
+                A proposal that took the spec threshold and the corner as <em>inputs</em>, rather than being
+                retrained per combination, would amortise one training cost across the whole campaign. The
+                machinery for conditional generative models is standard. What is missing is anyone having
+                asked the question in this setting, probably because the sampling literature is evaluated on
+                single-number benchmarks where amortisation earns no credit.
+            </p>
+        </div>
+
+        <p>
+            <strong>Failure is rarely one threshold.</strong> A bandgap reference has to hold its temperature
+            coefficient and its supply rejection and its startup behaviour and its quiescent current. The
+            failure region is a union of correlated regions, and the nested-subset construction assumes a
+            scalar metric you can anneal a threshold on. Extending that to a joint failure region over
+            several correlated specs is not obviously hard, but I could not find it done.
         </p>
 
         <p>
-            And there is a verification problem at the centre of all of this that no method escapes. If the
-            whole point is that you cannot afford to run the \(10^{11}\) simulations, then you also cannot
-            afford to run them to check that your clever estimate was right. Validation has to happen at
-            moderate sigma where brute force is still affordable, and you are extrapolating a trust argument
-            out to where it is not. For a DO-254 or ISO 26262 submission, where the question is not only
-            whether the number is right but whether you can defend how you got it, that is a real obstacle
-            and a methodological one rather than a technical one.
+            <strong>Nobody can put a defensible error bar on the answer.</strong> This is the one I suspect
+            matters most in practice, and it is methodological rather than technical. If the premise is that
+            you cannot afford \(10^{11}\) simulations, then you cannot afford to run them to check your
+            clever estimate either. Validation happens at moderate sigma where brute force is still
+            affordable, and you extrapolate a trust argument out to where it is not. A badly fitted proposal
+            fails silently, producing a confident and wrong number, because the samples that would reveal the
+            error are the ones it never generates. For a DO-254 or ISO 26262 submission, where you have to
+            defend not just the number but the process that produced it, "we trained a neural network and it
+            said the yield is fine" is not yet an argument anyone can sign.
+        </p>
+
+        <p>
+            Training cost is the constraint running underneath all four. The annealing stages each consume
+            simulator calls, so the honest accounting is total SPICE calls including training, not just the
+            final estimation pass. Any of these directions is only a win if that total still beats what the
+            incumbent tool would have spent.
         </p>
 
         <h2>Why I Think the Connection Is Worth Making</h2>
