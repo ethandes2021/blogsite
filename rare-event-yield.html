@@ -21,42 +21,50 @@
         </div>
 
         <p class="intro">
-            Proving by simulation that an analogue circuit fails no more than once in a billion parts would
-            take roughly three thousand years of SPICE. That is not rhetorical. It is what the arithmetic
-            says, and no amount of extra compute fixes it, because the number of samples you need scales as
-            one over the probability you are trying to measure.
+            The processor in your phone has a few billion bits of cache memory on it. Every one of those
+            bits is the same small circuit, six transistors, stamped out again and again across the die
+            until there are billions of copies of it.
         </p>
 
         <p>
-            Every analogue design house runs into this at sign-off, and the industry has two established
-            workarounds. I got interested in a third, which comes from an unexpected direction: the
-            generative models built by computational physicists to sample rare molecular configurations turn
-            out to solve this exact problem. Not by analogy. It is the same computation with a different
-            simulator plugged into it.
+            Now suppose that cell has a one-in-a-million chance of coming out of the fab unable to hold its
+            value. As a circuit, that sounds excellent. As a product, it is dead on arrival: a billion copies
+            at one in a million is a thousand broken bits on every single chip shipped. For the chip to work,
+            the individual cell needs a failure rate closer to one in a billion.
         </p>
 
         <p>
-            What follows is the arithmetic of why sign-off is hard, what the commercial tools do about it,
-            why one specific family of machine learning model is the only one mathematically allowed to help,
-            and which parts of the problem I think are genuinely still open.
+            So somebody has to prove the cell is that good. And here is the problem: you cannot test for it.
+            Building a billion chips to find the one that fails is not a verification strategy, and the fault
+            you are hunting is not a design error that shows up every time. It is manufacturing variation.
+            Every transistor comes out of the fab slightly different from its neighbour, threshold voltages
+            and oxide thickness and doping all scattered around their nominal values, and you are asking
+            about the rare unlucky combination where the scatter lands badly enough to break the circuit.
+        </p>
+
+        <p>
+            The same problem, with higher stakes and no consumer tolerance for it at all, shows up in
+            anything safety-critical. An aircraft sensor interface has to hold its calibration for decades
+            across temperature, and the certification authority wants evidence, not confidence.
+        </p>
+
+        <h2>Simulating Instead of Testing</h2>
+
+        <p>
+            The standard answer is to not build the chips. Simulate them instead. Circuit simulators have
+            been doing this since SPICE came out of Berkeley in 1973: you describe the circuit, you describe
+            how much each transistor might deviate from nominal, and the simulator tells you what the circuit
+            does. Draw a random set of manufacturing deviations, simulate, check whether the output is in
+            spec, repeat. Count the failures. That is Monte Carlo analysis, and it is the accepted gold
+            standard for exactly this question.
+        </p>
+
+        <p>
+            It is also, for rare failures, completely impractical, and the reason is arithmetic rather than
+            anything to do with simulators being slow.
         </p>
 
         <h2>The Arithmetic Is the Whole Problem</h2>
-
-        <p>
-            Every transistor comes out of the fab slightly different from its neighbour. Threshold voltages
-            vary, oxide thickness varies, doping varies. For most digital logic this does not matter much,
-            because the circuit has margin. For an analogue block such as a bandgap reference, a low-dropout
-            regulator or a comparator, it matters enormously: the circuit's whole job is to hold a precise
-            value, and mismatch is the thing stopping it.
-        </p>
-
-        <p>
-            So you run Monte Carlo. Sample the process parameters from their statistical distribution, run
-            SPICE, check whether the output is in spec, repeat. The failure rate you measure is your yield.
-            This is straightforward and it is the accepted gold standard. The difficulty is purely one of
-            counting.
-        </p>
 
         <p>
             A Monte Carlo estimate of a probability \(p\) from \(N\) samples has a relative error of roughly:
@@ -91,10 +99,10 @@
         </p>
 
         <p>
-            Why would anyone need that? Because blocks get replicated. An SRAM bit cell is instantiated
-            millions of times on a die, so a per-cell failure rate of \(10^{-6}\) is a dead chip. The same
-            logic applies to anything safety-related, where you are not estimating a yield so much as
-            producing evidence for a certification argument.
+            Memory is the clearest case because of the replication, but the same bind applies to any
+            analogue block whose job is to hold a precise value: a bandgap reference, a low-dropout
+            regulator, a comparator. Digital logic mostly has margin to absorb mismatch. These do not. The
+            precision is the product.
         </p>
 
         <h2>What the Tools Already Do</h2>
