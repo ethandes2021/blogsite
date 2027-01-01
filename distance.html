@@ -24,20 +24,16 @@
 
         <div class="article-content">
             <p class="intro">
-                Distance measures are the foundation of many machine learning algorithms. From clustering to
-                classification,
-                recommendation systems to anomaly detection, how we measure similarity and dissimilarity
-                between data points matters. In this visual guide, we'll explore the most important distance metrics
-                through interactive animations.
-
-            <p>The animations are created with Manim (Mathematical Animation Engine) - the same library used by
-                3Blue1Brown. </p>
+                Picking a distance metric feels like a minor decision, and it is usually made by accepting a
+                library default. It is not minor. k-means, k-NN, hierarchical clustering and most
+                recommender systems are entirely determined by the metric: change it and you change what the
+                algorithm thinks "similar" means, which is the whole model.
             </p>
 
             <p>
-                Every time you use k-nearest neighbors, k-means clustering, or even search for similar products online,
-                distance measures are working behind the scenes. But which distance metric should you use? The answer
-                depends on your data's structure and the problem you're solving.
+                This is a reference I put together while working through the main metrics, with a Manim
+                animation for each. The part I found least obvious, and which I have put at the end, is that
+                in high dimensions the concept of a nearest neighbour can stop being meaningful at all.
             </p>
 
             <h2>What is a Distance Measure?</h2>
@@ -146,7 +142,7 @@
             <ul>
                 <li>Grid-based problems (chess moves, robot navigation)</li>
                 <li>When you want equal weight for each dimension</li>
-                <li>High-dimensional spaces (less affected by the curse of dimensionality)</li>
+                <li>High-dimensional spaces, where lower-order norms degrade more gracefully (see below)</li>
                 <li>Less affected by outliers than Euclidean distance</li>
             </ul>
 
@@ -409,30 +405,45 @@
                 </div>
             </div>
 
-            <h2>Conclusion</h2>
+            <h2>When Nearest Neighbours Stop Meaning Anything</h2>
 
             <p>
-                Distance measures are fundamental building blocks in machine learning. The right choice depends on your
-                data
-                type, dimensionality, and what "similarity" means in your problem domain.
+                The high-dimensional result above is usually stated as a rule of thumb. It has a sharper form,
+                and it is worth knowing because it tells you when a distance-based method has stopped working
+                rather than merely working badly.
             </p>
 
             <p>
-                Key takeaways:
+                Beyer and colleagues showed in 1999 that under broad conditions, as dimension grows the
+                distance to the nearest point and the distance to the farthest point converge:
             </p>
 
-            <ul>
-                <li>Euclidean distance is intuitive but requires feature scaling</li>
-                <li>Manhattan distance holds up better in high dimensions</li>
-                <li>Cosine similarity focuses on direction, not magnitude</li>
-                <li>Mahalanobis distance accounts for correlations and scale</li>
-                <li>Always experiment with multiple metrics</li>
-            </ul>
+            <div class="math-block">
+                <p>\[ \lim_{d \to \infty} \frac{D_{max} - D_{min}}{D_{min}} \to 0 \]</p>
+            </div>
+
+            <p>
+                The ratio going to zero means the nearest neighbour is not meaningfully nearer than the
+                farthest one. Every point is roughly the same distance from every other point, so a query
+                returns a nearest neighbour, but the result carries no information. The algorithm does not
+                fail loudly; it returns plausible nonsense.
+            </p>
+
+            <p>
+                Aggarwal and colleagues followed this in 2001 with the result that motivates the Manhattan
+                advice: the effect depends on the order of the norm, and lower \(p\) degrades more slowly.
+                \(L_1\) is better behaved than \(L_2\), and fractional norms with \(p &lt; 1\) better
+                still, though those are not metrics because they violate the triangle inequality.
+            </p>
 
             <div class="highlight-box">
-                <strong>Next Steps:</strong> Explore custom distance metrics tailored to your specific problem. Many
-                libraries (scikit-learn, scipy) allow you to define your own distance functions for specialized
-                applications.
+                <p style="margin-bottom:0;">
+                    The practical reading: if your data genuinely occupies all its dimensions, no choice of
+                    metric saves you and you need to reduce dimension first. The reason distance-based methods
+                    still work on 768-dimensional text embeddings is that those embeddings do not fill the
+                    space. They lie near a much lower-dimensional manifold, and it is the intrinsic dimension,
+                    not the column count, that decides whether the geometry holds up.
+                </p>
             </div>
 
             <h2>References</h2>
@@ -440,14 +451,14 @@
                 <li>[1] Bishop, C. M. (2006). <a href="https://link.springer.com/book/9780387310732" target="_blank" rel="noopener">Pattern Recognition and Machine Learning</a>. Springer.</li>
                 <li>[2] Deza, M. M., & Deza, E. (2009). <a href="https://link.springer.com/book/10.1007/978-3-642-00234-2" target="_blank" rel="noopener">Encyclopedia of Distances</a>. Springer.</li>
                 <li>[3] Sanderson, G. (3Blue1Brown). <a href="https://www.3blue1brown.com/topics/linear-algebra" target="_blank" rel="noopener">Essence of Linear Algebra</a>. YouTube Series.</li>
+                <li>[4] Beyer, K., Goldstein, J., Ramakrishnan, R., &amp; Shaft, U. (1999). <a href="https://doi.org/10.1007/3-540-49257-7_15" target="_blank" rel="noopener">When is "nearest neighbor" meaningful?</a> ICDT 1999, 217-235.</li>
+                <li>[5] Aggarwal, C. C., Hinneburg, A., &amp; Keim, D. A. (2001). <a href="https://doi.org/10.1007/3-540-44503-X_27" target="_blank" rel="noopener">On the surprising behavior of distance metrics in high dimensional space</a>. ICDT 2001, 420-434.</li>
+                <li>[6] Mahalanobis, P. C. (1936). <a href="https://doi.org/10.1007/s13171-019-00164-5" target="_blank" rel="noopener">On the generalised distance in statistics</a>. Proceedings of the National Institute of Sciences of India 2(1), 49-55. Reprinted in Sankhya A 80 (2018).</li>
             </ul>
 
             <div
                 style="margin-top: 60px; padding-top: 30px; border-top: 1px solid #e2e8f0; color: #718096; text-align: center;">
-                <p>Thank you for reading! I hope these visualizations clarified how different distance measures work.
-                </p>
-                <p>Understanding these fundamentals will help you make better choices in clustering, classification, and
-                    beyond.</p>
+                <p>Published on November 18, 2025</p>
             </div>
         </div>
     </div>

@@ -22,14 +22,15 @@
         </div>
 
         <p class="intro">
-            How do birds flock without a leader? How can hundreds of drones create complex light shows in perfect sync?
-            The answer lies in <strong>Cooperative Control</strong>. By following simple local rules, massive groups of
-            autonomous agents can achieve complex global behaviors.
+            A flock of starlings has no leader and no agent with a view of the whole flock. Each bird is
+            reacting to perhaps six or seven neighbours. Out of that, you get a shape that moves as one
+            thing. The interesting question is not that it happens, but what conditions have to hold for it
+            to be guaranteed rather than lucky.
         </p>
 
         <p>
-            In this article, we'll explore the mathematics of consensus, synchronization, and flocking, and see how
-            these biological principles are being applied to next-generation robotics.
+            That turns out to be a question about the connectivity of a graph, which is the part of this
+            subject I find genuinely satisfying: the answer does not depend on the robots at all.
         </p>
 
         <h2>The Power of Local Interactions</h2>
@@ -44,15 +45,48 @@
             <strong>Consensus Protocol:</strong> The simplest continuous-time consensus algorithm for an agent \(i\)
             with state \(x_i\) is:
             $$ \dot{x}_i = \sum_{j \in N_i} (x_j - x_i) $$
-            where \(N_i\) is the set of neighbors of agent \(i\). This simple rule ensures all agents converge to the
-            average of their initial states.
+            where \(N_i\) is the set of neighbors of agent \(i\). Each agent simply moves toward the average
+            of the neighbours it can see.
         </div>
+
+        <p>
+            Written for all agents at once, that protocol is \(\dot{x} = -Lx\), where \(L\) is the
+            <strong>graph Laplacian</strong> of the communication network: degree matrix minus adjacency matrix.
+            Putting it this way is what makes the result provable rather than merely plausible.
+        </p>
+
+        <p>
+            \(L\) always has a zero eigenvalue whose eigenvector is all ones, which is the consensus state
+            itself: everyone agreeing is an equilibrium, trivially. The question is whether the system reaches
+            it. That depends on the <strong>second-smallest eigenvalue</strong> \(\lambda_2\), called the
+            algebraic connectivity or Fiedler value.
+        </p>
+
+        <div class="highlight-box">
+            <p>
+                If \(\lambda_2 &gt; 0\), the graph is connected and the agents converge to the average of
+                their initial states. If \(\lambda_2 = 0\), the network has split into pieces that cannot
+                hear each other, and each piece agrees internally on a different value.
+            </p>
+            <p style="margin-bottom:0;">
+                \(\lambda_2\) also sets the <em>rate</em>: convergence is exponential with time constant
+                \(1/\lambda_2\). A sparsely connected swarm does not fail to agree, it just takes longer.
+            </p>
+        </div>
+
+        <p>
+            This is the useful part for engineering. It converts a vague design goal, keep the swarm
+            coordinated, into one scalar you can actually measure and optimise. Adding a single long-range
+            link across a chain of agents raises \(\lambda_2\) far more than adding another local one,
+            which is why real swarm designs spend their communication budget on a few long hops rather than
+            on denser local connectivity.
+        </p>
 
         <h2>Flocking: Reynolds' Boids</h2>
 
         <p>
-            One of the most visually striking examples of cooperative control is flocking. In 1986, Craig Reynolds
-            introduced three simple rules that simulate realistic flocking behavior:
+            The consensus protocol above agrees on a value. Flocking needs something more: agents must agree
+            on a heading while staying apart. Craig Reynolds showed in 1987 that three local rules are enough:
         </p>
 
         <ul>
@@ -105,13 +139,37 @@ for each boid in flock:
             types of flocking behavior, from tight schools of fish to loose formations of birds.
         </p>
 
-        <h2>Applications in Robotics</h2>
+        <h2>What the Theory Does Not Cover</h2>
 
         <p>
-            These principles are now used widely in robotics. From <strong>warehouse logistics</strong> where swarms of robots
-            move goods without collision, to <strong>environmental monitoring</strong> where sensor networks cover vast
-            areas, cooperative control gives systems that scale and keep working despite the failure of individual
-            agents.
+            The clean Laplacian result assumes a fixed communication graph, no delay, and continuous time.
+            Real swarms break all three. Agents move, so the graph is time-varying; radio links drop; control
+            runs at a finite rate.
+        </p>
+
+        <p>
+            The theory survives the first two better than you might expect. Consensus still holds over a
+            switching graph provided the union of the graphs over any bounded interval stays connected, so
+            links may drop as long as connectivity recurs. Delay is less forgiving: beyond a threshold set by
+            \(\lambda_{max}\) of the Laplacian, the consensus equilibrium goes unstable and the group
+            oscillates instead of settling. Olfati-Saber and Murray worked out that bound.
+        </p>
+
+        <p>
+            The one the mathematics does not address at all is adversarial or faulty agents. The averaging
+            rule has no notion of a neighbour that lies. A single agent reporting a wildly wrong state drags
+            the whole consensus value with it, in proportion to how well connected it is. Making this robust
+            needs a different protocol, and the resilient-consensus literature is where that lives.
+        </p>
+
+        <h2>Where It Gets Used</h2>
+
+        <p>
+            Drone light shows, the most visible application, mostly do not use this: they are centrally
+            choreographed with GPS waypoints, which is easier to certify and to rehearse. The genuine uses
+            are the cases where a central planner is impossible, such as sensor networks that have to agree
+            on a measurement without a base station, and satellite formations where the round trip to ground
+            control is too slow to close a loop.
         </p>
 
         <h2>References</h2>
@@ -124,6 +182,9 @@ for each boid in flock:
                     Control</a>. Springer.</li>
             <li>[4] Oh, K. K., Park, M. C., & Ahn, H. S. (2015). <a href="https://doi.org/10.1016/j.automatica.2014.10.022" target="_blank" rel="noopener">A survey of multi-agent formation
                     control</a>. Automatica.</li>
+            <li>[5] Olfati-Saber, R., &amp; Murray, R. M. (2004). <a href="https://doi.org/10.1109/TAC.2004.834113" target="_blank" rel="noopener">Consensus problems in networks of agents with switching topology and time-delays</a>. IEEE Transactions on Automatic Control 49(9), 1520-1533.</li>
+            <li>[6] Fiedler, M. (1973). <a href="https://dml.cz/handle/10338.dmlcz/101168" target="_blank" rel="noopener">Algebraic connectivity of graphs</a>. Czechoslovak Mathematical Journal 23(2), 298-305.</li>
+            <li>[7] LeBlanc, H. J., et al. (2013). <a href="https://doi.org/10.1109/JSAC.2013.130413" target="_blank" rel="noopener">Resilient asymptotic consensus in robust networks</a>. IEEE Journal on Selected Areas in Communications 31(4), 766-781.</li>
         </ul>
 
         <div class="footer">

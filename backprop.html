@@ -20,16 +20,17 @@
         </div>
 
         <p class="intro">
-            Neural networks learn through a process called backpropagation. But what exactly happens when we
-            "backpropagate" through a network? In this visual guide, we'll explore this fundamental algorithm through
-            interactive animations that reveal how neural networks adjust their weights to minimize error.
+            Backpropagation is usually taught as a formula to apply. I wanted to build the picture underneath
+            it instead, because once you see that it is just the chain rule with the intermediate results
+            cached, most of the surrounding folklore stops being mysterious: why gradients vanish, why ReLU
+            helped, why memory rather than arithmetic is what limits how deep you can go.
         </p>
         <p>The animations are created with Manim (Mathematical Animation Engine) - the same library used by
             3Blue1Brown. </p>
 
         <p>
-            Backpropagation is how almost every neural network is trained. It is also the part people most often take on trust, without a clear picture of what it is doing. Through more than 15 visualizations, we'll build an intuition for how gradients flow
-            backward through a network, updating weights to improve predictions.
+            The animations below are Manim renders I built while working through it. Each one isolates a
+            single step, so the whole sequence runs forward pass, loss, backward pass, update.
         </p>
 
         <h2>What is Backpropagation?</h2>
@@ -110,8 +111,12 @@
         <h2>The Backward Pass</h2>
 
         <p>
-            Now comes the magic. Backpropagation uses the chain rule from calculus to efficiently compute how much each
-            weight contributed to the error. These gradients tell us which direction to adjust each weight.
+            Backpropagation applies the chain rule from calculus to work out how much each weight contributed
+            to the error. The word "efficiently" is doing real work in that sentence, and it is worth being
+            precise about why: the naive alternative is to perturb each weight and re-run the network, which
+            costs one forward pass per parameter. Backpropagation gets every gradient in one backward pass,
+            for roughly the cost of the forward pass. On a model with a billion parameters that is the
+            difference between feasible and not.
         </p>
 
         <h3>The Chain Rule</h3>
@@ -226,9 +231,11 @@
         </ul>
 
         <div class="highlight-box">
-            <strong>Historical Note:</strong> While the basic idea of backpropagation dates back to the 1960s, it wasn't
-            widely adopted until Rumelhart, Hinton, and Williams popularized it in their 1986 paper "Learning
-            representations by back-propagating errors."
+            <strong>Historical note:</strong> Backpropagation is reverse-mode automatic differentiation, and
+            it was derived several times before neural networks had a use for it. Seppo Linnainmaa published
+            the general algorithm in his 1970 master's thesis; Paul Werbos applied it to neural networks in his
+            1974 PhD thesis. What Rumelhart, Hinton and Williams did in 1986 was demonstrate that it learned
+            useful internal representations, which is what made the field pay attention.
         </div>
 
         <h2>Common Challenges</h2>
@@ -280,29 +287,32 @@
                 computation graph</li>
         </ul>
 
-        <h2>Conclusion</h2>
+        <h2>The Cost Nobody Mentions</h2>
 
         <p>
-            Backpropagation is the engine that powers modern deep learning. By efficiently computing gradients through
-            the chain rule, it enables networks with millions or billions of parameters to learn from data.
+            The backward pass needs the activations from the forward pass, because the gradient of a weight
+            depends on the input that weight saw. So the forward pass cannot discard its intermediate
+            results: it has to store them until the backward pass consumes them.
         </p>
 
         <p>
-            Understanding backpropagation deeply provides insight into:
+            That is why training a model takes so much more memory than running one. Inference can free each
+            layer's output as soon as the next layer has used it. Training cannot. Memory scales with depth
+            multiplied by batch size, and on large models this, not arithmetic, is what you run out of first.
         </p>
 
-        <ul>
-            <li>Why certain architectures work better than others</li>
-            <li>How to debug training problems</li>
-            <li>How to design custom layers and loss functions</li>
-            <li>The fundamentals underlying all neural network training</li>
-        </ul>
+        <p>
+            Most of the techniques that sound like unrelated engineering tricks are responses to this one
+            fact. Gradient checkpointing throws activations away and recomputes them during the backward
+            pass, trading compute for memory. Reversible architectures are designed so activations can be
+            reconstructed from the layer above rather than stored. Mixed precision halves the size of what
+            is kept.
+        </p>
 
-        <div class="highlight-box">
-            <strong>Next Steps:</strong> Now that you understand backpropagation, explore how it applies to
-            convolutional layers, recurrent networks, and attention mechanisms. Each architecture requires adapting the
-            core backpropagation algorithm to its specific structure.
-        </div>
+        <p>
+            Seen that way, backpropagation is not free. It buys all the gradients for the price of one
+            backward pass, and it pays for that in memory proportional to the depth of the network.
+        </p>
 
         <h2>References</h2>
         <ul style="font-size: 0.9em; color: #4a5568;">
@@ -311,11 +321,13 @@
             <li>[2] Nielsen, M. (2015). <a href="http://neuralnetworksanddeeplearning.com/" target="_blank" rel="noopener">Neural Networks and Deep Learning</a>. Determination Press.</li>
             <li>[3] Sanderson, G. (3Blue1Brown). <a href="https://www.3blue1brown.com/topics/neural-networks" target="_blank" rel="noopener">Neural Networks</a>. YouTube Series.</li>
             <li>[4] Goodfellow, I., Bengio, Y., & Courville, A. (2016). <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Deep Learning</a>. MIT Press.</li>
+            <li>[5] Linnainmaa, S. (1976). <a href="https://doi.org/10.1007/BF01931367" target="_blank" rel="noopener">Taylor expansion of the accumulated rounding error</a>. BIT Numerical Mathematics 16, 146-160. The 1970 master's thesis that first gives the general reverse-mode algorithm.</li>
+            <li>[6] Chen, T., et al. (2016). <a href="https://arxiv.org/abs/1604.06174" target="_blank" rel="noopener">Training deep nets with sublinear memory cost</a>. arXiv:1604.06174. Gradient checkpointing.</li>
+            <li>[7] Gomez, A. N., et al. (2017). <a href="https://arxiv.org/abs/1707.04585" target="_blank" rel="noopener">The reversible residual network: backpropagation without storing activations</a>. NeurIPS 2017.</li>
         </ul>
 
         <div class="footer">
-            <p>Thank you for reading! I hope these visualizations helped demystify backpropagation.</p>
-            <p>Feel free to share this guide with anyone learning about neural networks.</p>
+            <p>Published on November 2025</p>
         </div>
     </div>
 </body>
