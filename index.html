@@ -46,7 +46,7 @@
                     <h2 class="post-title">The Memory Wall: Why AI Is Starved for Bandwidth and the Algorithmic Cure
                     </h2>
                     <p class="post-excerpt">
-                        Your GPU is mostly idle — not because it can't compute, but because it's starved of data.
+                        Your GPU is mostly idle, not because it can't compute, but because it is starved of data.
                         This piece digs into why the KV cache is the real bottleneck in LLM inference, and how
                         Google's TurboQuant squeezes near-optimal performance out of memory-bound hardware.
                     </p>
@@ -93,9 +93,9 @@
                     <div class="post-meta">November 2025 • AI Infrastructure</div>
                     <h2 class="post-title">Optical Switching: The Networking Layer Behind Large AI Clusters</h2>
                     <p class="post-excerpt">
-                        Google's TPU v4 uses mirrors to switch light, overcoming the electrical bottlenecks of
-                        traditional
-                        GPU clusters. Discover the insane architecture behind massive scale processing.
+                        Google's TPU v4 pods route traffic by tilting mirrors rather than reading packets. The
+                        switch takes milliseconds to move, which is far too slow to route a collective, so it is
+                        set once per job and frozen. Why build a supercomputer around a switch that cannot switch?
                     </p>
                     <div class="post-tags">
                         <span class="tag">Hardware</span>

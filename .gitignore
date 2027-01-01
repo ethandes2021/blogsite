@@ -15,3 +15,6 @@ resume/previous/
 
 # Company-specific resume variants stay local
 resume/*ASIC*
+
+# Unrelated local tooling
+scripts/

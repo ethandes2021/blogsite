@@ -21,129 +21,211 @@
         </div>
 
         <p class="intro">
-            As AI models breach the trillion-parameter mark, the bottleneck is no longer compute. It is communication. While
-            NVIDIA dominates the GPU market, Google has quietly built a supercomputing advantage using a technology that
-            sounds like science fiction: <strong>Optical Circuit Switching (OCS)</strong>.
+            I went looking into optical circuit switching expecting to find a faster switch. That is not what it is.
+            The switches Google put into its TPU v4 pods take milliseconds to change state, which is about a million
+            times too slow to make any routing decision while a job is running. Once that sank in, the interesting
+            question stopped being how much faster it is and became why you would build a supercomputer around a
+            switch that cannot really switch.
         </p>
 
         <p>
-            In this article, we'll explore how light-based switching works, how it powers Google's TPU v4 pods, and why
-            it might be the key to overcoming the "electrical wall" facing traditional GPU clusters.
+            The short answer is that it is not a switch in the usual sense. It is a programmable patch panel. And the
+            reasons Google wanted one turn out to have very little to do with speed.
         </p>
 
-        <h2>The Electrical Bottleneck</h2>
+        <h2>What an Optical Circuit Switch Actually Does</h2>
 
         <p>
-            Traditional data centers rely on electrical packet switches (like InfiniBand or Ethernet) to connect
-            thousands of GPUs. This works well, but it hits a wall at massive scales:
+            A conventional datacentre network runs on electrical packet switches. Light arrives on a fibre, a
+            transceiver converts it to electrical signals, the switch reads each packet header, decides where it
+            goes, buffers it if the output is busy, and converts it back to light on the way out. Those conversions
+            are where much of the power goes, and the buffering is where the latency goes.
         </p>
 
-        <ul>
-            <li><strong>Power:</strong> Converting optical signals (from fiber cables) to electrical signals (for the
-                switch) and back again consumes massive amounts of power.</li>
-            <li><strong>Latency:</strong> Electrical switches must buffer and process packets, adding latency.</li>
-            <li><strong>Rigidity:</strong> Once you wire up a cluster, changing the topology (e.g., from a 2D mesh to a
-                3D torus) requires physically moving cables, which is slow and error-prone.</li>
-        </ul>
-
-        <h2>Optical Circuit Switching (OCS)</h2>
-
         <p>
-            Optical Circuit Switches don't convert light to electricity. Instead, they use tiny, microscopic mirrors
-            (MEMS) to physically reflect light beams from an input fiber to an output fiber.
+            An optical circuit switch never converts anything. It steers the light. Google's Palomar switch uses two
+            arrays of 3D MEMS mirrors, each a fraction of a millimetre across, that tilt to reflect an incoming beam
+            onto a chosen output fibre. Because nothing decodes the signal, the switch has no idea what is in it.
         </p>
 
         <div class="highlight-box">
-            <strong>Key Concept:</strong> OCS is "bit-rate independent." It doesn't care if you're sending 10 Gbps or
-            800 Gbps. It just reflects the light. This makes it incredibly future-proof.
+            <p><strong>Bit-rate transparent.</strong> A mirror does not know whether it is reflecting 10 Gb/s or 800
+                Gb/s. Upgrade the transceivers at both ends and the switch in the middle keeps working unchanged.
+                This is a real advantage, and it is the one that holds up best under scrutiny.</p>
         </div>
 
         <p>
-            Imagine a room full of mirrors. By tilting them, you can instantly redirect a laser pointer to any target.
-            That's OCS.
+            The physical figures from Google's Mission Apollo paper are specific and fairly modest: a 136x136 switch,
+            worst-case insertion loss of 2 dB, return loss of -38 dB, millisecond switching, and a maximum draw of
+            108 W for the whole unit. Mirror position is held by a closed servo loop driven by a single camera image
+            per mirror array, which is the part Google claims as its manufacturing advantage.
         </p>
 
         <div class="animation-container">
             <svg width="600" height="300" viewBox="0 0 600 300"
                 style="margin: 0 auto; display: block; background: white; border: 1px solid #e2e8f0; border-radius: 8px;">
-                <!-- Input Fibers -->
-                <text x="20" y="100" font-family="sans-serif" font-size="14">Input Fibers</text>
-                <rect x="50" y="120" width="20" height="60" fill="#cbd5e0" />
-
-                <!-- Output Fibers -->
-                <text x="500" y="100" font-family="sans-serif" font-size="14">Output Fibers</text>
-                <rect x="530" y="120" width="20" height="60" fill="#cbd5e0" />
-
-                <!-- MEMS Mirrors -->
-                <g id="mirrors">
-                    <rect x="250" y="100" width="100" height="100" fill="none" stroke="#2d3748"
-                        stroke-dasharray="5,5" />
-                    <text x="260" y="90" font-family="sans-serif" font-size="12" fill="#718096">MEMS Mirror Array</text>
-
-                    <!-- Mirror 1 -->
-                    <line x1="280" y1="130" x2="300" y2="150" stroke="#4a5568" stroke-width="3" />
-                    <!-- Mirror 2 -->
-                    <line x1="300" y1="150" x2="320" y2="170" stroke="#4a5568" stroke-width="3" />
-                </g>
-
-                <!-- Light Beams -->
+                <text x="40" y="40" font-size="13" fill="#4a5568">Input fibres</text>
+                <text x="455" y="40" font-size="13" fill="#4a5568">Output fibres</text>
+                <rect x="250" y="100" width="100" height="100" fill="none" stroke="#2d3748" stroke-dasharray="5,5" />
+                <text x="300" y="228" font-size="12" fill="#2d3748" text-anchor="middle">MEMS mirror array</text>
                 <path d="M 70 130 L 290 140 L 530 130" stroke="#f56565" stroke-width="2" fill="none"
-                    stroke-dasharray="10,5">
-                    <animate attributeName="stroke-dashoffset" from="100" to="0" dur="2s" repeatCount="indefinite" />
-                </path>
+                    stroke-dasharray="10,5" />
                 <path d="M 70 170 L 310 160 L 530 170" stroke="#4299e1" stroke-width="2" fill="none"
-                    stroke-dasharray="10,5">
-                    <animate attributeName="stroke-dashoffset" from="100" to="0" dur="2s" repeatCount="indefinite" />
-                </path>
-
-                <text x="300" y="250" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#718096">Light
-                    is redirected by tilting mirrors</text>
+                    stroke-dasharray="10,5" />
+                <circle cx="70" cy="130" r="4" fill="#f56565" />
+                <circle cx="70" cy="170" r="4" fill="#4299e1" />
+                <circle cx="530" cy="130" r="4" fill="#f56565" />
+                <circle cx="530" cy="170" r="4" fill="#4299e1" />
+                <text x="300" y="272" font-size="11" fill="#718096" text-anchor="middle">Tilting a mirror changes
+                    which output a beam lands on. Nothing is decoded on the way through.</text>
             </svg>
-            <p class="caption">Simplified OCS Diagram: Mirrors redirect light without electrical conversion.</p>
+            <p class="caption">Connections are strictly one to one. No fan-out, no multicast, no statistical
+                multiplexing.</p>
         </div>
 
-        <h2>Google's TPU v4 Architecture</h2>
+        <h2>The TPU v4 Numbers</h2>
 
         <p>
-            Google's TPU v4 pods use OCS to interconnect 4,096 chips. This architecture, known as "Project Apollo,"
-            allows them to:
+            A TPU v4 pod is 4,096 chips, arranged as sixty-four blocks of 4x4x4. Each block exposes 96 optical links,
+            sixteen per face of the cube, and those cables land on 48 optical circuit switches. That is what stitches
+            the blocks into a single machine.
         </p>
 
-        <ol>
-            <li><strong>Dynamic Topology:</strong> They can reconfigure the network topology in milliseconds. If a job
-                needs a 3D torus, the mirrors tilt one way. If it needs a twisted torus, they tilt another.</li>
-            <li><strong>Fault Tolerance:</strong> If a TPU chip fails, the OCS simply routes around it. In a hard-wired
-                electrical cluster, a bad node can bring down the whole job.</li>
-            <li><strong>Cost & Power:</strong> OCS switches are cheaper and consume a fraction of the power of
-                equivalent electrical switches.</li>
-        </ol>
+        <p>
+            The cost figure usually quoted is that the optics account for under 5% of capital cost and under 3% of
+            total power. Google's own wording is worth reading carefully, because that accounting covers the entire
+            optical fabric including transceiver modules and fibre, not the switches alone. The comparison that makes
+            the economics clearer is port count: replacing 48 switches of 128 usable ports each would take 568
+            InfiniBand switches, and Google states an optical switch costs no more per port than an InfiniBand one.
+        </p>
 
-        <h2>The NVIDIA Comparison</h2>
+        <h2>The Limitation That Defines Everything Else</h2>
 
         <p>
-            NVIDIA's SuperPODs rely on massive electrical switching fabrics (InfiniBand/NVLink). While incredibly high
-            bandwidth, they face challenges:
+            One sentence in the TPU v4 paper reframed the whole technology for me:
         </p>
 
         <div class="math-block">
-            <p><strong>NVIDIA Approach:</strong> High-power electrical switches + Transceivers at every hop.</p>
-            <p><strong>Google Approach:</strong> Passive optical switching + Direct optical links.</p>
+            <p><em>"TPU v4 uses a single, static topology for each training job, which can be co-optimized with the
+                    communication requirements of the training job."</em></p>
         </div>
 
         <p>
-            As we move towards clusters with 100,000+ chips, the power consumption of the network alone becomes a
-            limiting factor. Optical switching offers a path to break through this "energy wall," enabling the next
-            generation of massive AI models.
+            The mirrors are set when a job is scheduled and do not move again until it finishes. The switch is
+            configured once and then frozen. Every packet that moves during training is routed by the routers built
+            into the TPU chips, not by the optical layer at all.
+        </p>
+
+        <p>
+            The timescales make this unavoidable. A step of an all-reduce completes in microseconds. A MEMS mirror
+            takes milliseconds to settle. That is roughly six orders of magnitude, so an optical circuit switch can
+            never sit inside the decision loop of a collective operation. Milliseconds sounds quick in isolation and
+            is hopeless in context, which is the sort of claim that survives in writing about this technology because
+            nobody says what it is being compared against.
+        </p>
+
+        <h2>So What Does It Buy?</h2>
+
+        <p>
+            Google lists the benefits in a revealing order, and raw performance is not at the top.
+        </p>
+
+        <ol>
+            <li><strong>Availability.</strong> This was the original motivation. The switch works as a plugboard that
+                routes around failed units. In a hard-wired cluster one bad node can take down a job; here the
+                scheduler patches in a different block.</li>
+            <li><strong>Deployment speed.</strong> Each 4x4x4 block went into production as soon as its 64 chips and
+                cables were installed and tested. The previous generation needed all 1,024 chips of a pod present
+                before anything could run.</li>
+            <li><strong>Scheduling and utilisation.</strong> On TPU v3 a 256-chip job needed 256 contiguous idle
+                chips. On v4 the scheduler assembles a slice from blocks anywhere in the pod, and slices can be
+                awkward shapes such as 4x4x12.</li>
+            <li><strong>Topology choice.</strong> A twisted torus improves all-to-all throughput by 1.63x and 1.31x
+                over a regular torus on two slice sizes. Google separately reports gains of 1.2x to 2.3x from varying
+                topology, though that figure is measured alongside hyperparameter tuning, so it should not be
+                credited to the network alone.</li>
+        </ol>
+
+        <p>
+            Google's own summary is blunt about the ordering. Reliability motivated the switches, and topological
+            flexibility arrived as a bonus. Performance was not the reason the machine was built this way.
+        </p>
+
+        <h2>Why Hasn't Everyone Followed?</h2>
+
+        <p>
+            The comparison against InfiniBand is less dramatic than it first looks. Google's simulations suggest an
+            optimised all-reduce would run 1.8x to 2.4x slower on a hybrid InfiniBand fabric. The same paper then
+            concedes that the overall slowdown for an actual network might be as little as 10%, because collectives
+            are not the whole of training. That concession is in the paper and almost never in the articles about it.
+        </p>
+
+        <p>
+            There are harder structural reasons too.
+        </p>
+
+        <ul>
+            <li><strong>The loss budget caps you at one or two hops.</strong> Electrical switches regenerate the
+                signal at every stage, so you can stack tiers. Optical loss accumulates with nothing to restore it,
+                so a multi-tier optical Clos is not possible without amplification. Optical switching can flatten one
+                layer of a fabric. It cannot replace the fabric.</li>
+            <li><strong>One to one only.</strong> No multicast, no fan-out, no statistical multiplexing. Bandwidth
+                you reserve and do not use is wasted, where a packet switch would reclaim it.</li>
+            <li><strong>No telemetry or congestion control.</strong> No queueing, no quality of service, no packet
+                inspection. Those are exactly the tools an operator reaches for when a training run stalls.</li>
+            <li><strong>It assumes you own the whole stack.</strong> Google co-designed the chip routers, the
+                compiler, the scheduler and the switch together, and the benefit comes from specialising the topology
+                to the job. A customer renting a general-purpose cluster and expecting any-to-any connectivity cannot
+                exploit that.</li>
+        </ul>
+
+        <p>
+            NVIDIA's answer so far has been different. Rather than optical switching it has pushed co-packaged
+            optics, moving the transceiver onto the switch package to attack conversion power directly. The two are
+            complementary rather than competing: co-packaged optics goes after transceiver power, optical circuit
+            switching goes after switch power and topology rigidity, and nothing stops a machine using both.
+        </p>
+
+        <p>
+            Faster optical switching also exists and still has not shipped. Microsoft's Sirius research demonstrated
+            wavelength-routed switching with tuning under a nanosecond, fast enough to sit in the data path. That was
+            published in 2020, and there is no production deployment.
+        </p>
+
+        <h2>Where This Leaves Things</h2>
+
+        <p>
+            Optical circuit switching is real, deployed at scale, and useful. It is not a faster switch and it does
+            not break any wall. It makes a very large machine reconfigurable, survivable and easier to schedule, and
+            those turn out to be worth more than the throughput numbers that get quoted.
+        </p>
+
+        <p>
+            The Open Compute Project published a white paper on it in April 2026, which is the clearest sign it is
+            moving from one company's internal trick toward a standard building block. That paper puts it at the
+            spine and datacentre-interconnect layers, and explicitly not at scale-up inside a rack. That placement is
+            the honest summary of what the technology is for.
         </p>
 
         <h2>References</h2>
         <ul style="font-size: 0.9em; color: #4a5568;">
-            <li>[1] Jouppi, N. P., et al. (2023). <a href="#">TPU v4: An Optically Reconfigurable Supercomputer for
-                    Machine Learning with Hardware Support for Embeddings</a>. ISCA.</li>
-            <li>[2] Vahdat, A., et al. (2022). <a href="#">Project Apollo: Building a Datacenter-Scale Optical Circuit
-                    Switched Network</a>. OCP Global Summit.</li>
-            <li>[3] Google Cloud Blog. (2023). <a href="#">How we built the world's largest ML hub with Cloud TPU
-                    v4</a>.</li>
+            <li>[1] Jouppi, N. P., et al. (2023). <a href="https://arxiv.org/abs/2304.01433" target="_blank"
+                    rel="noopener">TPU v4: An Optically Reconfigurable Supercomputer for Machine Learning with
+                    Hardware Support for Embeddings</a>. ISCA 2023, arXiv:2304.01433.</li>
+            <li>[2] Poutievski, L., et al. (2022). <a href="https://arxiv.org/abs/2208.10041" target="_blank"
+                    rel="noopener">Mission Apollo: Landing Optical Circuit Switching at Datacenter Scale</a>. SIGCOMM
+                2022, arXiv:2208.10041.</li>
+            <li>[3] Open Compute Project. (2026). <a
+                    href="https://www.opencompute.org/documents/ocp-ocs-white-paper-april-2026-final-pdf/"
+                    target="_blank" rel="noopener">Optical Circuit Switching for AI and Hyperscale
+                    Datacenters</a>.</li>
+            <li>[4] Ballani, H., et al. (2020). <a href="https://dl.acm.org/doi/10.1145/3387514.3406221"
+                    target="_blank" rel="noopener">Sirius: A Flat Datacenter Network with Nanosecond Optical
+                    Switching</a>. SIGCOMM 2020.</li>
+            <li>[5] Google Cloud Blog. (2023). <a
+                    href="https://cloud.google.com/blog/topics/systems/tpu-v4-enables-performance-energy-and-co2e-efficiency-gains"
+                    target="_blank" rel="noopener">TPU v4 enables performance, energy and CO2e efficiency gains</a>.
+            </li>
         </ul>
 
         <div class="footer">
